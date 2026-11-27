@@ -24,7 +24,22 @@ import {
 dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.env') });
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+const readCliFlag = (names) => {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    for (const name of names) {
+      if (arg === name && args[i + 1]) return args[i + 1];
+      if (arg.startsWith(`${name}=`)) return arg.slice(name.length + 1);
+    }
+  }
+  return '';
+};
+const CLI_PORT = Number(readCliFlag(['--port', '-p']));
+const PORT = (Number.isInteger(CLI_PORT) && CLI_PORT > 0 && CLI_PORT <= 65535)
+  ? CLI_PORT
+  : (Number(process.env.PORT) || 3000);
+const HOST = readCliFlag(['--host', '-H']) || process.env.HOST || '0.0.0.0';
 const JWT_SECRET = process.env.JWT_SECRET || 'insightboard-dev-fallback-secret-key-2026-min32chars';
 const TOKEN_LIFETIME = process.env.JWT_EXPIRES_IN || '8h';
 const boundedInt = (value, fallback, min, max) => {
@@ -36,7 +51,7 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || process.env.CLIENT_SECRET || '';
-const APP_VERSION = process.env.API_VERSION || process.env.npm_package_version || '3.0.0';
+const APP_VERSION = process.env.API_VERSION || process.env.npm_package_version || '3.0.1';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDirectory = path.resolve(__dirname, '../dist');
 const publicDirectory = path.resolve(__dirname, '../public');
@@ -1828,15 +1843,20 @@ if (isDirectExecution) {
   const server = http.createServer(app);
 
   if (!isProduction && !isVercelRuntime) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: process.env.DISABLE_HMR === 'true' ? false : { server }
-      },
-      appType: 'spa'
-    });
-    app.use(vite.middlewares);
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: process.env.DISABLE_HMR === 'true' ? false : { server }
+        },
+        appType: 'spa'
+      });
+      app.use(vite.middlewares);
+    } catch (viteErr) {
+      console.error('Failed to initialize Vite dev middleware:', viteErr?.message || viteErr);
+      process.exit(1);
+    }
   }
 
   // Automatically start the Python Scientific Backend microservice on port 8001
@@ -1850,6 +1870,10 @@ if (isDirectExecution) {
       const line = String(chunk || '').trim();
       if (line) console.log(`[Python Engine] ${line}`);
     });
+    pythonDaemon.stderr?.on('data', chunk => {
+      const line = String(chunk || '').trim();
+      if (line) console.warn(`[Python Engine] ${line}`);
+    });
     pythonDaemon.on('error', err => {
       console.warn('Python background daemon notice (CLI bridge remains active):', err.message);
     });
@@ -1857,7 +1881,12 @@ if (isDirectExecution) {
     console.warn('Could not spawn background Python daemon (CLI bridge active):', err.message);
   }
 
-  server.listen(PORT, '0.0.0.0', () => console.log(`InsightBoard V2 server listening on port ${PORT}`));
+  server.on('error', err => {
+    console.error(`InsightBoard server failed to bind on ${HOST}:${PORT}:`, err?.message || err);
+    process.exit(1);
+  });
+
+  server.listen(PORT, HOST, () => console.log(`InsightBoard V2 server listening on http://${HOST}:${PORT}`));
 
   // Real-time Gemini Live API WebSocket bridge (gemini-3.8-live) on /api/live
   const liveWss = new WebSocketServer({ noServer: true });
