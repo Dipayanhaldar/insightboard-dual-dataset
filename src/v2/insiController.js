@@ -269,12 +269,52 @@ export const DEFAULT_INSI_COMMAND_ROUTER = Object.freeze([
   {
     id: 'export_pdf',
     label: 'Export Visual PDF Executive Report',
-    triggers: ['export pdf', 'download pdf', 'save pdf', 'pdf report', 'pdf download', 'get pdf', 'download report', 'export report'],
+    triggers: ['export pdf', 'download pdf', 'save pdf', 'pdf report', 'pdf download', 'get pdf', 'download report', 'export report', 'download chart', 'download'],
     actionType: 'export',
     commandText: 'Export PDF report',
     birdMotion: 'orbiting',
     requiresConfirmation: false,
     confirmationNote: 'Task committed. Your PDF executive report download has started.'
+  },
+  {
+    id: 'play_metro_sound',
+    label: 'Play Hyderabad Metro Station Announcement',
+    triggers: ['metro sound', 'metro audio', 'play metro', 'station announcement', 'metro announcement', 'replay announcement'],
+    actionType: 'analytics',
+    commandText: 'Switch to Hyderabad Metro dataset and play station announcement',
+    birdMotion: 'orbiting',
+    requiresConfirmation: false,
+    confirmationNote: 'Playing the Hyderabad Metro station announcement audio.'
+  },
+  {
+    id: 'generate_ai_summary',
+    label: 'Generate AI Executive Summary',
+    triggers: ['generate summary', 'ai summary', 'summarize dataset', 'executive summary', 'run ai summary'],
+    actionType: 'analytics',
+    commandText: 'Generate executive summary in AI studio',
+    birdMotion: 'orbiting',
+    requiresConfirmation: false,
+    confirmationNote: 'Task committed. Generating your AI executive summary now.'
+  },
+  {
+    id: 'scroll_down',
+    label: 'Scroll Down Workspace',
+    triggers: ['scroll down', 'page down', 'move down'],
+    actionType: 'ui',
+    commandText: 'Scroll down the page',
+    birdMotion: 'flying',
+    requiresConfirmation: false,
+    confirmationNote: 'Done. Scrolled down the dashboard.'
+  },
+  {
+    id: 'scroll_up',
+    label: 'Scroll Up Workspace',
+    triggers: ['scroll up', 'page up', 'move up', 'go to top', 'scroll to top'],
+    actionType: 'ui',
+    commandText: 'Scroll up the page',
+    birdMotion: 'flying',
+    requiresConfirmation: false,
+    confirmationNote: 'Done. Scrolled up to the top of the dashboard.'
   },
   {
     id: 'reset_filters',
@@ -290,7 +330,7 @@ export const DEFAULT_INSI_COMMAND_ROUTER = Object.freeze([
   {
     id: 'perch_project_dossier',
     label: 'Stand on Project Dossier Button',
-    triggers: ['project dossier', 'project desire', 'stand on project', 'sit on project', 'perch on dossier', 'stand on dossier'],
+    triggers: ['project dossier', 'project desire', 'project design', 'stand on project', 'sit on project', 'perch on dossier', 'stand on dossier', 'stand on desire'],
     actionType: 'bird_motion',
     commandText: 'Fly and stand on Project Dossier button',
     birdMotion: 'perch_dossier',
@@ -305,7 +345,7 @@ export const DEFAULT_INSI_COMMAND_ROUTER = Object.freeze([
     commandText: 'Fly around workspace and perch on the active tab',
     birdMotion: 'orbiting',
     requiresConfirmation: false,
-    confirmationNote: 'Flapped wings across your active workspace and perched cleanly.'
+    confirmationNote: 'Flapped wings across your active workspace and perched on Project Dossier.'
   },
   {
     id: 'bird_dance',
@@ -328,6 +368,16 @@ export const DEFAULT_INSI_COMMAND_ROUTER = Object.freeze([
     confirmationNote: 'INSI cast an avian magic sparkle aura over your metrics!'
   },
   {
+    id: 'bird_hide',
+    label: 'Fly Off & Hide Until Called',
+    triggers: ['go away', 'fly away', 'hide bird', 'dismiss', 'bye insi', 'sleep now'],
+    actionType: 'bird_motion',
+    commandText: 'Fly off and hide until summoned again',
+    birdMotion: 'hide_now',
+    requiresConfirmation: false,
+    confirmationNote: 'Flying off now. Say Hey, INSI anytime to call me back!'
+  },
+  {
     id: 'security_scan',
     label: 'Run Local Zero-Trust Security Audit',
     triggers: ['security scan', 'scan security', 'check malware', 'virus scan', 'audit security'],
@@ -346,7 +396,7 @@ const UNSUPPORTED_EXTERNAL_ACTION_REGEX =
   /\b(order\s+pizza|book\s+flight|book\s+cab|book\s+uber|send\s+whatsapp|send\s+sms|call\s+police|make\s+phone\s+call|play\s+spotify|play\s+netflix|buy\s+stock|transfer\s+money|bank\s+transfer|hack|crack\s+password|send\s+email\s+to|post\s+to\s+twitter|post\s+to\s+instagram|publish\s+to\s+production)\b/i;
 
 const SUPPORTED_ANALYTICS_QUERY_REGEX =
-  /\b(revenue|sales|footfall|ridership|visitor|conversion|rent|area|sqft|basket|store|tenant|station|zone|category|corridor|line|top|bottom|chart|bar|pie|line|area|scatter|average|sum|count|min|max|compare|overview|summary|download|export|pdf|excel|csv|xlsx|json|table|sort|filter|search|dark|light|theme|metro|mall|tab|quota|studio|connector|calendar|schedule|fly|wings|dossier|desire|wake\s+up|hello|hi|hey|are\s+you\s+listening|can\s+you\s+hear)\b/i;
+  /\b(revenue|sales|footfall|ridership|visitor|conversion|rent|area|sqft|basket|store|tenant|station|zone|category|corridor|line|top|bottom|chart|bar|pie|line|area|scatter|average|sum|count|min|max|compare|overview|summary|download|export|pdf|excel|csv|xlsx|json|table|sort|filter|search|dark|light|theme|metro|mall|tab|quota|studio|connector|calendar|schedule|fly|wings|dossier|desire|scroll|wake\s+up|hello|hi|hey|are\s+you\s+listening|can\s+you\s+hear)\b/i;
 
 /**
  * Evaluates a user's spoken or typed command against the Local Editable Command Router.
@@ -358,12 +408,13 @@ export function matchLocalCommandRouter(rawInput = '', customRoutes = DEFAULT_IN
   const normalizedRaw = String(rawInput || '')
     .replace(/\bI[\s.\-_]*N[\s.\-_]*S[\s.\-_]*I\b/gi, 'INSI')
     .replace(/\bN[\s.\-_]*C[\s.\-_]*I\b/gi, 'NCI')
-    .replace(/\b(?:in[\s\-_]*see|in[\s\-_]*sea|eensee|insee|incy|insy)\b/gi, 'INSI')
+    .replace(/\b(?:in[\s\-_]*see|in[\s\-_]*sea|eensee|insee|incy|insy|moxi|moxy|moxie)\b/gi, 'INSI')
+    .replace(/\bproject\s+(?:desire|design|doss|dosier|folder)\b/gi, 'Project Dossier')
     .replace(/\s+/g, ' ')
     .trim();
 
   const strippedCommand = normalizedRaw
-    .replace(/^(?:hey|hi|hello|ok|okay|wake\s+up|wake|listen)[\s,:.\-!?]*(?:insi|nci|nsi|nc|inc|bird|dove|pigeon|assistant)?[\s,:.\-!?]*/i, '')
+    .replace(/^(?:hey|hi|hello|ok|okay|wake\s+up|wake|listen)[\s,:.\-!?]*(?:insi|nci|nsi|nc|inc|bird|dove|pigeon|assistant|moxi)?[\s,:.\-!?]*/i, '')
     .trim();
 
   const effectiveText = (strippedCommand || normalizedRaw).toLowerCase();

@@ -64,12 +64,68 @@ export default function InsiPetBot({
   const [auraColor, setAuraColor] = useState('#00F0FF');
   const [corner, setCorner] = useState('project-dossier-perch');
   const [doveImgFailed, setDoveImgFailed] = useState(false);
+  const [cleanDoveSrc, setCleanDoveSrc] = useState(DOVE_IMAGE_URL);
   const [reducedMotion, setReducedMotion] = useState(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
       return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
     return false;
   });
+
+  // Clean AI-generated horizontal glitch bars & outer neon/blue halo pixels from the dove image via offscreen Canvas
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        for (let y = 0; y < h; y += 1) {
+          const ny = y / h;
+          for (let x = 0; x < w; x += 1) {
+            const nx = x / w;
+            const idx = (y * w + x) * 4;
+            const a = data[idx + 3];
+            if (a === 0) continue;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+
+            // 1. Remove horizontal glitch streaks in bottom-right corner
+            if (nx > 0.62 && ny > 0.69) {
+              data[idx + 3] = 0;
+              continue;
+            }
+            // 2. Remove neon yellow/green glitch artifact under tail/claws
+            if (ny > 0.72 && g > 140 && r > 110 && b < 115) {
+              data[idx + 3] = 0;
+              continue;
+            }
+            // 3. Remove semi-transparent blue/cyan outer background glow halo so only crisp feathers remain
+            if (a < 155 || (b > r + 55 && a < 220 && (nx < 0.38 || ny > 0.56))) {
+              data[idx + 3] = 0;
+            }
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+        setCleanDoveSrc(canvas.toDataURL('image/png'));
+      } catch {
+        setCleanDoveSrc(DOVE_IMAGE_URL);
+      }
+    };
+    img.src = DOVE_IMAGE_URL;
+  }, []);
 
   // Project Dossier Fixed Perch, Active Tab Perch & Cursor Motion Tracking
   const [dossierPerchCoords, setDossierPerchCoords] = useState(null);
@@ -193,8 +249,9 @@ export default function InsiPetBot({
   const updateActiveTabPerchPosition = useCallback(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
-    // 1. Measure the fixed "Project Dossier" button so INSI can stand directly on top of it
+    // 1. Measure the fixed "Project Dossier" button so INSI stands directly on top of it with claws resting on the button
     const dossierEl =
+      document.querySelector('.project-dossier-link') ||
       document.querySelector('.project-dossier-fab') ||
       document.querySelector('a[aria-label*="project dossier" i]') ||
       document.querySelector('a[href*="notion.com"]');
@@ -202,8 +259,8 @@ export default function InsiPetBot({
     if (dossierEl) {
       const dRect = dossierEl.getBoundingClientRect();
       if (dRect.width > 0 && dRect.top >= 40 && dRect.bottom <= window.innerHeight + 20) {
-        const dossierLeft = Math.max(24, Math.min(window.innerWidth - 92, dRect.left + dRect.width / 2 - 41));
-        const dossierTop = Math.max(12, dRect.top - 72);
+        const dossierLeft = Math.max(24, Math.min(window.innerWidth - 94, dRect.left + dRect.width / 2 - 44));
+        const dossierTop = Math.max(12, dRect.top - 78);
         setDossierPerchCoords({
           left: `${Math.round(dossierLeft)}px`,
           top: `${Math.round(dossierTop)}px`,
@@ -562,6 +619,9 @@ export default function InsiPetBot({
             durationMs: 5200,
             sound: 'celebrate'
           });
+        } else if (routeInfo.birdMotion === 'hide_now') {
+          setPanelOpen(false);
+          scheduleFlyOffAndHide(300);
         } else if (routeInfo.birdMotion === 'perch_dossier') {
           triggerTaskFlightOrbit(routeInfo.confirmationNote, {
             autoFlyOff: true,
@@ -1346,21 +1406,30 @@ export default function InsiPetBot({
             )}
           </div>
 
-          {/* Main Dove Rig — Pure Transparent Bird Only (No Blue Background Circle) + Articulated Flapping Wings */}
+          {/* Main Dove Rig — Pure Transparent Bird Only (No Blue Background Circle) + 3-Part Articulated Flapping Wings */}
           <div className="insi-robot-rig insi-dove-rig">
             <div className="insi-dove-body-wrap">
               {!doveImgFailed ? (
                 <>
+                  {/* Layer 1: Far (Upper-Back Silver) Flapping Wing */}
                   <img
-                    src={DOVE_IMAGE_URL}
+                    src={cleanDoveSrc}
+                    alt=""
+                    aria-hidden="true"
+                    className="insi-dove-wing-far"
+                    draggable={false}
+                  />
+                  {/* Layer 2: Core Dove Body (Head, Beak, Breast, Claws, Tail — Static Wings Masked Out) */}
+                  <img
+                    src={cleanDoveSrc}
                     alt="INSI white and silver-gray dove assistant with vivid blue wing feathers"
-                    className="insi-dove-artwork"
+                    className="insi-dove-artwork insi-dove-body-core"
                     draggable={false}
                     onError={() => setDoveImgFailed(true)}
                   />
-                  {/* Articulated Upper-Wing Layer that Flaps Up and Down During Flight */}
+                  {/* Layer 3: Near (Foreground Electric-Blue & Silver) Articulated Flapping Wing */}
                   <img
-                    src={DOVE_IMAGE_URL}
+                    src={cleanDoveSrc}
                     alt=""
                     aria-hidden="true"
                     className="insi-dove-wing-flap-layer"
@@ -1402,11 +1471,6 @@ export default function InsiPetBot({
                   🛡️
                 </span>
               )}
-            </div>
-
-            {/* Subtle Claw Shadow When Perched on Project Dossier */}
-            <div className="insi-dove-perch-bar" aria-hidden="true">
-              <span className="perch-glow-dot" />
             </div>
           </div>
         </div>

@@ -5,7 +5,7 @@
 
 .insi-pet-stage {
   position: fixed;
-  z-index: 9990;
+  z-index: 10002;
   pointer-events: none;
   display: flex;
   flex-direction: column;
@@ -53,11 +53,11 @@
   animation: insiWorkspaceOrbitFlight 2.4s cubic-bezier(0.32, 0, 0.24, 1) forwards;
 }
 
-/* Main Dove Rig Container — Strictly Transparent (No Blue Background Circle) */
+/* Main Dove Rig Container — Strictly Transparent (Pure Bird Only, Zero Background) */
 .insi-robot-rig.insi-dove-rig {
   position: relative;
-  width: 82px;
-  height: 76px;
+  width: 88px;
+  height: 82px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -67,33 +67,19 @@
   box-shadow: none !important;
   pointer-events: auto;
   cursor: pointer;
-  transform: scale(var(--insi-scale, 0.94));
+  transform: scale(var(--insi-scale, 0.96));
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .insi-robot-rig.insi-dove-rig:hover {
-  transform: scale(calc(var(--insi-scale, 0.94) * 1.09)) translateY(-3px);
+  transform: scale(calc(var(--insi-scale, 0.96) * 1.08)) translateY(-3px);
 }
 
-/* Subtle Listening Ring (Transparent Interior — Zero Blue Background Fill) */
-.insi-listening-sonar {
-  position: absolute;
-  inset: -4px;
-  border-radius: 999px;
-  background: transparent !important;
-  border: 1.5px solid rgba(16, 185, 129, 0.65);
-  pointer-events: none;
-  animation: insiSonarExpand 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-}
-.insi-listening-sonar.sonar-2 {
-  animation-delay: 0.9s;
-}
-
-/* Dove Artwork & Articulated Wing-Flapping Layers */
+/* Dove Artwork & 3-Part Articulated Wing-Flapping Layers (Far Wing + Body Core + Near Wing) */
 .insi-dove-body-wrap {
   position: relative;
-  width: 76px;
-  height: 72px;
+  width: 86px;
+  height: 80px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -103,18 +89,37 @@
   transition: transform 0.22s ease-out;
 }
 
-.insi-dove-artwork {
+/* Layer 1: Far (Upper-Back Silver) Wing — Anchored at Shoulder */
+.insi-dove-wing-far {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent !important;
+  pointer-events: none;
+  clip-path: polygon(36% 0%, 98% 0%, 76% 43%, 38% 46%);
+  transform-origin: 60% 42%;
+  z-index: 1;
+  will-change: transform;
+  animation: insiDoveFarWingGentle 0.85s ease-in-out infinite alternate;
+}
+
+/* Layer 2: Core Body (Head, Eye, Beak, Breast, Claws, Tail — Static Wing Area Masked Out) */
+.insi-dove-artwork.insi-dove-body-core {
+  position: relative;
   width: 100%;
   height: 100%;
   object-fit: contain;
   background: transparent !important;
   padding: 0;
-  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.28));
+  clip-path: polygon(0% 56%, 44% 48%, 60% 38%, 74% 33%, 94% 34%, 95% 56%, 76% 76%, 64% 90%, 48% 98%, 0% 98%);
   transform-origin: 54% 62%;
-  animation: insiDoveIdleBreathe 2.8s ease-in-out infinite;
+  z-index: 2;
+  animation: insiDoveIdleBreathe 2.4s ease-in-out infinite;
 }
 
-/* Articulated Upper-Wing Layer that Flaps Realistic Up-and-Down Strokes During Flight */
+/* Layer 3: Near (Foreground Electric-Blue & Silver) Wing — Anchored at Shoulder */
 .insi-dove-wing-flap-layer {
   position: absolute;
   inset: 0;
@@ -123,15 +128,17 @@
   object-fit: contain;
   background: transparent !important;
   pointer-events: none;
-  clip-path: polygon(0% 0%, 88% 0%, 76% 58%, 0% 66%);
-  transform-origin: 54% 56%;
-  opacity: 0;
+  clip-path: polygon(0% 2%, 64% 16%, 68% 66%, 0% 62%);
+  transform-origin: 56% 48%;
+  opacity: 1;
+  z-index: 3;
   will-change: transform;
+  animation: insiDoveNearWingGentle 0.85s ease-in-out infinite alternate;
 }
 
 .insi-dove-fallback-svg {
-  width: 68px;
-  height: 68px;
+  width: 72px;
+  height: 72px;
   background: transparent !important;
 }
 
@@ -145,87 +152,22 @@
   border-radius: 999px;
   background: rgba(226, 232, 240, 0.92);
   pointer-events: none;
+  z-index: 4;
   animation: insiDoveEyeBlink 4.2s infinite;
 }
 
 .insi-dove-prop-badge {
   position: absolute;
-  bottom: 2px;
-  right: 0px;
+  bottom: 4px;
+  right: 2px;
   font-size: 15px;
+  z-index: 5;
   filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.5));
   animation: insiSparkleTwinkle 0.7s ease-in-out infinite alternate;
 }
 
-/* Subtle Claw Shadow When Standing on Project Dossier or Active Tab */
-.insi-dove-perch-bar {
-  width: 28px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.28);
-  margin-top: -4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.perch-glow-dot {
-  width: 6px;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.45);
-}
-
-/* Compact Live Status Pill Beneath Dove */
-.insi-dove-status-pill {
-  pointer-events: auto;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  color: #e2e8f0;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  max-width: 185px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
-}
-
-.insi-dove-status-pill.is-listening {
-  background: rgba(6, 78, 59, 0.92);
-  border-color: #10b981;
-  color: #ecfdf5;
-}
-
-.insi-dove-status-pill.is-speaking {
-  background: rgba(15, 23, 42, 0.94);
-  border-color: #38bdf8;
-  color: #f0f9ff;
-}
-
-.insi-status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #38bdf8;
-  flex-shrink: 0;
-}
-
-.insi-dove-status-pill.is-listening .insi-status-dot {
-  background: #10b981;
-  box-shadow: 0 0 8px #10b981;
-  animation: insiHaloPulse 1s infinite;
-}
-
 /* ============================================================
-   DOVE STATE ANIMATIONS (Articulated Wing Flap on Fly, Takeoff, Orbit, Landing)
+   DOVE STATE ANIMATIONS (Articulated Wing Flap on Fly, Takeoff, Orbit, Landing, Perch)
    ============================================================ */
 
 /* Active Wing-Flapping During Entry, Takeoff, Flight, Orbit, Landing & Perch */
@@ -244,14 +186,31 @@
 .state-landing .insi-dove-wing-flap-layer,
 .insi-orbit-flight-active .insi-dove-wing-flap-layer {
   opacity: 1;
-  animation: insiDoveArticulatedWingFlap 0.14s ease-in-out infinite alternate;
+  animation: insiDoveArticulatedWingFlap 0.14s ease-in-out infinite alternate !important;
+}
+
+.insi-entering .insi-dove-wing-far,
+.state-takeoff .insi-dove-wing-far,
+.state-flying .insi-dove-wing-far,
+.state-orbiting .insi-dove-wing-far,
+.state-landing .insi-dove-wing-far,
+.insi-orbit-flight-active .insi-dove-wing-far {
+  opacity: 1;
+  animation: insiDoveFarWingFlap 0.14s ease-in-out -0.06s infinite alternate !important;
 }
 
 .state-perched .insi-dove-wing-flap-layer,
 .state-listening .insi-dove-wing-flap-layer,
 .state-speaking .insi-dove-wing-flap-layer {
   opacity: 1;
-  animation: insiDoveArticulatedWingFlap 0.48s ease-in-out infinite alternate;
+  animation: insiDoveArticulatedWingFlap 0.42s ease-in-out infinite alternate;
+}
+
+.state-perched .insi-dove-wing-far,
+.state-listening .insi-dove-wing-far,
+.state-speaking .insi-dove-wing-far {
+  opacity: 1;
+  animation: insiDoveFarWingFlap 0.42s ease-in-out -0.15s infinite alternate;
 }
 
 .state-landing .insi-dove-artwork {
@@ -282,7 +241,11 @@
 }
 .state-dancing .insi-dove-wing-flap-layer {
   opacity: 1;
-  animation: insiDoveArticulatedWingFlap 0.22s ease-in-out infinite alternate;
+  animation: insiDoveArticulatedWingFlap 0.18s ease-in-out infinite alternate !important;
+}
+.state-dancing .insi-dove-wing-far {
+  opacity: 1;
+  animation: insiDoveFarWingFlap 0.18s ease-in-out -0.07s infinite alternate !important;
 }
 
 /* Magic & Celebrating */
@@ -1141,8 +1104,23 @@
 }
 
 @keyframes insiDoveArticulatedWingFlap {
-  0% { transform: rotate(-28deg) scaleY(0.56) translateY(5px) skewX(-8deg); }
-  100% { transform: rotate(19deg) scaleY(1.18) translateY(-5px) skewX(6deg); }
+  0% { transform: rotate(-34deg) scaleY(0.48) translateY(7px) skewX(-10deg); }
+  100% { transform: rotate(22deg) scaleY(1.18) translateY(-6px) skewX(6deg); }
+}
+
+@keyframes insiDoveFarWingFlap {
+  0% { transform: rotate(-28deg) scaleY(0.54) translateY(6px); }
+  100% { transform: rotate(18deg) scaleY(1.14) translateY(-5px); }
+}
+
+@keyframes insiDoveNearWingGentle {
+  0% { transform: rotate(-6deg) scaleY(0.94); }
+  100% { transform: rotate(7deg) scaleY(1.05); }
+}
+
+@keyframes insiDoveFarWingGentle {
+  0% { transform: rotate(-5deg) scaleY(0.95); }
+  100% { transform: rotate(6deg) scaleY(1.04); }
 }
 
 @keyframes insiDoveWingFlap {

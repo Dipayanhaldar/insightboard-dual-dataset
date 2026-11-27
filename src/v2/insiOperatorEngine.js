@@ -27,9 +27,9 @@ export const VALID_CONNECTOR_MODES = Object.freeze([
   'awaiting_data'
 ]);
 
-// Phonetic variations of the public wake phrase "Hey Inci" produced by browser Speech-to-Text engines
+// Phonetic variations of "Hey, INSI" / "Hey I N S I" / "Hey Insee" / "Wake up Insee" / "Hey NCI" produced by browser Speech-to-Text engines
 const WAKE_TOKEN_PATTERN =
-  '(?:hey\\s+inci|inci|in\\s+ci|in\\s+c|in-see|in\\s+see|in\\s+sea|insee|incy|insy|insight\\s*bot|insi|in\\s+sight|in\\s+side|nci|n\\s+c\\s+i|dove|pigeon|bird|assistant)';
+  '(?:insi\\.ai|insi|incy|insee|eensee|insy|insa|in-see|in\\s+see|in\\s+sea|in\\s+si|in\\s+c|i\\s+n\\s+s\\s+i|i\\.n\\.s\\.i\\.?|and\\s+see|and\\s+c|nci|n\\.c\\.i\\.|n\\s+c\\s+i|nsi|n\\s+s\\s+i|mci|m\\s+c\\s+i|nc|n\\.c\\.|n\\s+c|inc|i\\s+n\\s+c|ins|i\\s+n\\s+s|nse|n\\s+s\\s+e|nsc|n\\s+s\\s+c|ic|i\\s+c|ncc|nic|npc|nfc|nyc|unsee|hennessy|tennessee|aisi|emc|mvc|imc|ims|mc|m\\s+c|ec|e\\s+c|ac|a\\s+c|pc|vc|easy|izzy|issy|ancy|ansi|ency|enci|nancy|macy|messi|mercy|agency|fancy|infy|indy|envy|hainsi|hensy|heinsi|heynsi|ensi|moxi|moxy|moxie|insight\\s*bot|insight|inside|in\\s+sight|in\\s+side|i\\s+see|let\'?s\\s+see|dove|pigeon|bird|bot|robot|assistant)';
 
 const WAKE_VERB_PATTERN = '(?:hey|hi|hello|ok|okay|yo|listen|wake\\s+up|wake|fly)';
 
@@ -44,36 +44,29 @@ const INLINE_WAKE_REGEX = new RegExp(
 );
 
 const DIRECT_VOICE_INTENT_REGEX =
-  /\b(switch\s+to|hyderabad\s+metro|metro\s+dataset|metro\s+rail|shopping\s+mall|mall\s+dataset|retail\s+sales|show\s+revenue|show\s+sales|show\s+footfall|show\s+ridership|show\s+top|show\s+bottom|top\s+\d+|bottom\s+\d+|pie\s+chart|bar\s+chart|line\s+chart|open\s+table|data\s+table|close\s+table|hide\s+table|export\s+pdf|export\s+excel|export\s+csv|export\s+summary|open\s+calendar|schedule\s+review|dark\s+mode|light\s+mode|reset\s+filter|security\s+scan|executive\s+summary|overview|wake\s+up|are\s+you\s+listening|can\s+you\s+hear\s+me|can\s+you\s+do\s+something|dance|flex|roam|fly|perch|magic)\b/i;
+  /\b(switch\s+to|hyderabad\s+metro|metro\s+dataset|metro\s+rail|metro\s+sound|metro\s+audio|station\s+announcement|shopping\s+mall|mall\s+dataset|retail\s+sales|show\s+revenue|show\s+sales|show\s+footfall|show\s+ridership|show\s+top|show\s+bottom|top\s+\d+|bottom\s+\d+|pie\s+chart|bar\s+chart|line\s+chart|open\s+table|data\s+table|close\s+table|hide\s+table|expand\s+table|collapse\s+table|export\s+pdf|export\s+excel|export\s+csv|export\s+summary|download\s+pdf|download\s+excel|download\s+csv|download\s+report|download\s+data|download\s+file|save\s+pdf|save\s+excel|save\s+csv|open\s+calendar|schedule\s+review|dark\s+mode|light\s+mode|toggle\s+theme|reset\s+filter|security\s+scan|executive\s+summary|generate\s+summary|ai\s+summary|overview|project\s+dossier|project\s+desire|stand\s+on|sit\s+on|scroll\s+down|scroll\s+up|sort\s+by|wake\s+up|are\s+you\s+listening|can\s+you\s+hear\s+me|can\s+you\s+do\s+something|dance|flex|roam|fly|flap\s+wings|perch|magic)\b/i;
 
 const BARE_GREETING_REGEX =
   /^\s*(?:hey|hi|hello|hey\s+there|hi\s+there|hello\s+there|hey\s+in|hey\s+see|hey\s+c|hey\s+n|ok|okay|wake\s+up|wake\s+up\s+\w+|hey\s+\w+|are\s+you\s+there|are\s+you\s+listening|can\s+you\s+hear\s+me|can\s+you\s+do\s+something|test|testing|hello\s+\w+)\s*[.!?]*$/i;
 
-const HEY_PREFIX_COMMAND_REGEX = /^\s*(?:hey|hi|hello|ok|okay|wake\s+up|listen)(?:\s+(?:bro|bot|robot|assistant|bird|dove|pigeon))?[\s,:.\-!?]+(.{3,})$/i;
+const HEY_PREFIX_COMMAND_REGEX = /^\s*(?:hey|hi|hello|ok|okay|wake\s+up|listen)(?:\s+(?:bro|bot|robot|assistant|bird|dove|pigeon|moxi|insi))?[\s,:.\-!?]+(.{3,})$/i;
 
 /**
  * Normalizes raw browser SpeechRecognition transcripts so spaced letters and phonetic variants
- * like "Hey Inci", "Hey In C I", "Hey N C I", and common phonetic variants normalize cleanly.
+ * like "Hey, I N S I", "Hey I.N.S.I.", "Hey Insee", "Wake up Insee", "Hey N C I", "Project Desire" normalize cleanly.
  */
 export function normalizeSpeechTranscript(rawInput = '') {
-  const input = String(rawInput || '').replace(/\s+/g, ' ').trim();
-  if (!input) return '';
+  return String(rawInput || '')
+    .replace(/\bI[\s.\-_]*N[\s.\-_]*S[\s.\-_]*I\b/gi, 'INSI')
+    .replace(/\bN[\s.\-_]*C[\s.\-_]*I\b/gi, 'NCI')
+    .replace(/\bN[\s.\-_]*S[\s.\-_]*I\b/gi, 'NSI')
+    .replace(/\b(?:in[\s\-_]*see|in[\s\-_]*sea|eensee|insee|incy|insy|moxi|moxy|moxie)\b/gi, 'INSI')
+    .replace(/\bproject\s+(?:desire|design|doss|dosier|folder)\b/gi, 'Project Dossier')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  // Normalize only the leading wake phrase; preserve spoken command text.
-  const patterns = [
-    /^(hey|hi|hello|ok|okay)\s*[,.:!?-]?\s*(?:i\s*n\s*s\s*i|insi|in\s*c\s*i|in-see|in\s*see|in\s*sea|insee|incy|insy|n\s*c\s*i|nci|nc|inc)\b/i,
-    /^(wake\s+up|wake)\s+(?:i\s*n\s*s\s*i|insi|in\s*c\s*i|in-see|in\s*see|in\s*sea|insee|incy|insy|n\s*c\s*i|nci|nc|inc)\b/i,
-    /^(i\s*n\s*s\s*i|insi|in\s*c\s*i|in-see|in\s*see|in\s*sea|insee|incy|insy|n\s*c\s*i|nci|nc|inc)\b/i
-  ];
-  for (let index = 0; index < patterns.length; index += 1) {
-    const match = input.match(patterns[index]);
-    if (!match) continue;
-    const rest = input.slice(match[0].length).replace(/^[\s,:.!?-]+/, '').trim();
-    const phrase = index === 1 ? 'Wake up Inci' : 'Hey Inci';
-    return rest ? phrase + ', ' + rest : phrase;
-  }
-  return input;
-}const FUZZY_SYNONYM_GROUPS = Object.freeze({
+const FUZZY_SYNONYM_GROUPS = Object.freeze({
   revenue: [
     'monthly_revenue_inr',
     'revenue',
@@ -174,7 +167,7 @@ export function normalizeSpeechTranscript(rawInput = '') {
 });
 
 /**
- * Detects whether a voice/text input starts with or contains "Hey Inci" / "Hey In C I" / "Wake up Inci" / "Hey NCI"
+ * Detects whether a voice/text input starts with or contains "Hey, INSI" / "Hey I N S I" / "Hey Insee" / "Wake up Insee" / "Hey NCI"
  * (or phonetic STT transcriptions like "Hey NC", "Hey INC", "Hey INS", "Hey NSE", "Hey easy", "Hey insight")
  */
 export function detectWakeWordAndCommand(rawInput = '') {
@@ -199,11 +192,11 @@ export function detectWakeWordAndCommand(rawInput = '') {
       wakeWordDetected: true,
       matchedWakePhrase: prefixMatch[0].trim().replace(/[,:.\-!?]+$/, ''),
       cleanCommand: stripped || 'Give me an executive overview of the active dataset',
-      normalizedTranscript: `Hey Inci${stripped ? ', ' + stripped : ''}`
+      normalizedTranscript: `Hey, INSI${stripped ? ', ' + stripped : ''}`
     };
   }
 
-  // Also check inline wake word e.g. "please Hey Inci show revenue" or "Wake up Inci"
+  // Also check inline wake word e.g. "please hey, INSI show revenue" or "wake up Insee"
   const inlineMatch = original.match(INLINE_WAKE_REGEX);
   if (inlineMatch) {
     const stripped = original
@@ -215,29 +208,29 @@ export function detectWakeWordAndCommand(rawInput = '') {
       wakeWordDetected: true,
       matchedWakePhrase: inlineMatch[0].trim().replace(/[,:.\-!?]+$/, ''),
       cleanCommand: stripped || 'Give me an executive overview of the active dataset',
-      normalizedTranscript: `Hey Inci${stripped ? ', ' + stripped : ''}`
+      normalizedTranscript: `Hey, INSI${stripped ? ', ' + stripped : ''}`
     };
   }
 
-  // If user said "Hey <command>" or "Wake up <command>" and STT dropped or mangled "Inci"
+  // If user said "Hey <command>" or "Wake up <command>" and STT dropped or mangled "INSI"
   const heyPrefixMatch = original.match(HEY_PREFIX_COMMAND_REGEX);
   if (heyPrefixMatch && DIRECT_VOICE_INTENT_REGEX.test(heyPrefixMatch[1])) {
     const stripped = heyPrefixMatch[1].trim();
     return {
       wakeWordDetected: true,
-      matchedWakePhrase: 'Hey Inci',
+      matchedWakePhrase: 'Hey, INSI',
       cleanCommand: stripped,
-      normalizedTranscript: `Hey Inci, ${stripped}`
+      normalizedTranscript: `Hey, INSI, ${stripped}`
     };
   }
 
-  // If browser STT clipped "Inci" and heard bare "Hey" / "Wake up" / "Are you listening"
+  // If browser STT clipped "INSI" and heard bare "Hey" / "Wake up" / "Wake up [word]" / "Are you listening"
   if (BARE_GREETING_REGEX.test(original)) {
     return {
       wakeWordDetected: true,
       matchedWakePhrase: original,
       cleanCommand: 'Give me an executive overview of the active dataset',
-      normalizedTranscript: 'Hey Inci'
+      normalizedTranscript: 'Hey, INSI'
     };
   }
 
@@ -245,9 +238,9 @@ export function detectWakeWordAndCommand(rawInput = '') {
   if (DIRECT_VOICE_INTENT_REGEX.test(original)) {
     return {
       wakeWordDetected: true,
-      matchedWakePhrase: 'Hey Inci (Direct Voice Intent)',
+      matchedWakePhrase: 'Hey, INSI (Direct Voice Intent)',
       cleanCommand: original,
-      normalizedTranscript: `Hey Inci, ${original}`
+      normalizedTranscript: `Hey, INSI, ${original}`
     };
   }
 
@@ -930,15 +923,16 @@ export function executeInsiCommand({
       : /\b(shopping\s+mall|mall\s+dataset|retail\s+sales|retail\s+dataset|shopping)\b/.test(cmdLower) && /\b(switch|load|open|show|change|dataset|mall|go\s+to)\b/.test(cmdLower)
       ? 'mall'
       : null,
+    playMetroAudio: /\b(metro\s+sound|metro\s+audio|play\s+metro|station\s+announcement|metro\s+announcement|replay\s+announcement)\b/.test(cmdLower),
     switchTab: isBareWakeGreeting
       ? null
-      : /\b(overview\s+tab|6 charts|six charts|main charts|go\s+to\s+overview)\b/.test(cmdLower)
+      : /\b(overview\s+tab|6 charts|six charts|main charts|go\s+to\s+overview|show\s+charts)\b/.test(cmdLower)
       ? 'overview'
-      : /\b(universal\s+connector|connector\s+tab|connector\s+hub|upload\s+tab)\b/.test(cmdLower)
+      : /\b(universal\s+connector|connector\s+tab|connector\s+hub|upload\s+tab|dropzone)\b/.test(cmdLower)
       ? 'connector'
       : /\b(command hub|decision|statistical hub|what[- ]?if|simulation|intelligence\s+tab)\b/.test(cmdLower)
       ? 'intelligence'
-      : /\b(gnani|voice studio|sign in|login|gemini|ai\s+studio|puter|pollinations)\b/.test(cmdLower)
+      : /\b(gnani|voice studio|sign in|login|gemini|ai\s+studio|puter|pollinations|generate\s+summary|ai\s+summary)\b/.test(cmdLower)
       ? 'studio'
       : /\b(compare dataset|comparison|diff|compare\s+tab)\b/.test(cmdLower)
       ? 'compare'
@@ -947,14 +941,18 @@ export function executeInsiCommand({
       : /\b(expand all|show all modules)\b/.test(cmdLower)
       ? 'all'
       : null,
-    exportAppFormat: /\b(pdf)\b/.test(cmdLower) && (wantsExport || /\b(report|file|document)\b/.test(cmdLower))
+    exportAppFormat: /\b(pdf)\b/.test(cmdLower) && (wantsExport || /\b(report|file|document|chart)\b/.test(cmdLower))
       ? 'pdf'
       : /\b(excel|xlsx|spreadsheet|workbook)\b/.test(cmdLower) && (wantsExport || /\b(report|file|sheet)\b/.test(cmdLower))
       ? 'excel'
       : /\b(csv)\b/.test(cmdLower) && (wantsExport || /\b(report|file|data)\b/.test(cmdLower))
       ? 'csv'
-      : /\b(download|export)\s+(?:the\s+)?(?:report|data|dataset|file)\b/.test(cmdLower)
+      : /\b(download|export|save)\s+(?:the\s+)?(?:report|pdf|visual|chart|charts|dashboard)\b/.test(cmdLower)
+      ? 'pdf'
+      : /\b(download|export)\s+(?:the\s+)?(?:data|dataset|file|records)\b/.test(cmdLower)
       ? 'csv'
+      : /^\s*(?:please\s+)?(?:download|export|download\s+it|export\s+it)\s*$/i.test(effectiveCommand.trim())
+      ? 'pdf'
       : exportFormat !== 'none'
       ? exportFormat
       : null,
@@ -962,6 +960,8 @@ export function executeInsiCommand({
       ? 'dark'
       : /\b(light mode|light theme|day mode)\b/.test(cmdLower)
       ? 'light'
+      : /\b(toggle\s+theme|change\s+theme|switch\s+theme)\b/.test(cmdLower)
+      ? 'toggle'
       : null,
     openCalendar: /\b(calendar|schedule|reminder|meeting|invite|ics)\b/.test(cmdLower),
     openTable: /\b(open table|show table|expand table|data table|records table|open data table)\b/.test(cmdLower)
@@ -969,7 +969,17 @@ export function executeInsiCommand({
       : /\b(hide table|close table|collapse table)\b/.test(cmdLower)
       ? false
       : null,
-    perchOnDossier: /\b(project\s+dossier|project\s+desire|dossier|stand\s+on\s+project|sit\s+on\s+project)\b/.test(cmdLower),
+    scrollDirection: /\b(scroll\s+down|page\s+down|move\s+down)\b/.test(cmdLower)
+      ? 'down'
+      : /\b(scroll\s+up|page\s+up|move\s+up)\b/.test(cmdLower)
+      ? 'up'
+      : /\b(scroll\s+to\s+top|go\s+to\s+top|top\s+of\s+page)\b/.test(cmdLower)
+      ? 'top'
+      : /\b(scroll\s+to\s+bottom|go\s+to\s+bottom|bottom\s+of\s+page)\b/.test(cmdLower)
+      ? 'bottom'
+      : null,
+    triggerAiSummary: /\b(generate\s+summary|ai\s+summary|summarize\s+dataset|generate\s+executive\s+summary|run\s+ai\s+summary)\b/.test(cmdLower),
+    perchOnDossier: /\b(project\s+dossier|project\s+desire|dossier|stand\s+on\s+project|sit\s+on\s+project|perch\s+on\s+project)\b/.test(cmdLower),
     resetFilters: wantsReset,
     searchQuery: (() => {
       const m = effectiveCommand.match(/\b(?:search\s+for|search|find|filter\s+by|lookup)\s+["']?([a-z0-9\s&.-]{2,32})["']?$/i);
@@ -980,7 +990,8 @@ export function executeInsiCommand({
       }
       return candidate;
     })(),
-    sortField: /\bsort\s+by\b/.test(cmdLower) ? valueKey : null
+    sortField: /\b(sort\s+by|sort\s+descending|sort\s+ascending|sort\s+high|sort\s+low)\b/.test(cmdLower) ? valueKey : null,
+    sortDir: /\b(sort\s+ascending|sort\s+low\s+to\s+high|lowest\s+first)\b/.test(cmdLower) ? 'asc' : 'desc'
   };
 
   // Distinct, Context-Specific Spoken Voice Reply (Strictly <= 35 words, never repeats identical wording back-to-back)
@@ -1067,7 +1078,7 @@ export function executeInsiCommand({
           ? `Audit footfall-to-checkout conversion and lease cost for ${laggardName}${secondLaggardName ? ` and ${secondLaggardName}` : ''}, or run a +10% promotional traffic simulation.`
           : topMatch
           ? `Replicate promotional mix and merchandising from ${leaderName} across mid-tier units to lift overall portfolio yield.`
-          : `Say "Hey Inci, highlight the bottom 2 ${dimensionKey.replace(/_/g, ' ')} in red and export a CSV" to isolate underperforming units.`
+          : `Say "Hey INSI, highlight the bottom 2 ${dimensionKey.replace(/_/g, ' ')} in red and export a CSV" to isolate underperforming units.`
     },
     dashboard_actions: dashboardActions,
     processed_data: processedData,
@@ -1109,7 +1120,7 @@ export function buildExternalConnectorOpenApiSpec(baseUrl = '') {
                   properties: {
                     command: {
                       type: 'string',
-                      description: 'Natural language command (e.g. "Hey Inci, show revenue by store as a bar chart, highlight the bottom 2 stores in red, and export a CSV")'
+                      description: 'Natural language command (e.g. "Hey INSI, show revenue by store as a bar chart, highlight the bottom 2 stores in red, and export a CSV")'
                     },
                     active_mode: {
                       type: 'string',

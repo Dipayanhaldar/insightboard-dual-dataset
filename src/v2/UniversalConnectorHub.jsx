@@ -753,7 +753,7 @@ export default function UniversalConnectorHub({
                           key={entry[xKey] || idx}
                           fill={
                             entry.insi_highlight_color ||
-                            ['#2563eb', '#0d9488', '#d97706', '#7c3aed', '#0284c7', '#65a30d'][idx % 6]
+                            ['#28754E', '#C44C3C', '#CA9839', '#7FA65C', '#3B8A61', '#D46E5A'][idx % 6]
                           }
                         />
                       ))}
@@ -763,31 +763,31 @@ export default function UniversalConnectorHub({
                   </PieChart>
                 ) : chartType === 'line' ? (
                   <LineChart data={chartData} margin={{ top: 10, right: 16, left: 4, bottom: 45 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.22)" />
-                    <XAxis dataKey={xKey} angle={-24} textAnchor="end" height={58} tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#CBD7C6" />
+                    <XAxis dataKey={xKey} angle={-24} textAnchor="end" height={58} tick={{ fontSize: 11, fill: '#566858' }} />
+                    <YAxis tick={{ fontSize: 11, fill: '#566858' }} />
                     <Tooltip />
-                    <Line type="monotone" dataKey={yKey} stroke="#00F0FF" strokeWidth={3} dot={{ r: 4 }} />
+                    <Line type="monotone" dataKey={yKey} stroke="#28754E" strokeWidth={2.5} dot={{ r: 3.5, fill: '#28754E' }} />
                   </LineChart>
                 ) : chartType === 'area' ? (
                   <AreaChart data={chartData} margin={{ top: 10, right: 16, left: 4, bottom: 45 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.22)" />
-                    <XAxis dataKey={xKey} angle={-24} textAnchor="end" height={58} tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#CBD7C6" />
+                    <XAxis dataKey={xKey} angle={-24} textAnchor="end" height={58} tick={{ fontSize: 11, fill: '#566858' }} />
+                    <YAxis tick={{ fontSize: 11, fill: '#566858' }} />
                     <Tooltip />
-                    <Area type="monotone" dataKey={yKey} stroke="#2563eb" fill="rgba(37,99,235,0.22)" />
+                    <Area type="monotone" dataKey={yKey} stroke="#28754E" fill="rgba(40,117,78,0.18)" />
                   </AreaChart>
                 ) : (
                   <BarChart data={chartData} margin={{ top: 10, right: 16, left: 4, bottom: 52 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.22)" />
-                    <XAxis dataKey={xKey} angle={-24} textAnchor="end" height={60} interval={0} tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#CBD7C6" />
+                    <XAxis dataKey={xKey} angle={-24} textAnchor="end" height={60} interval={0} tick={{ fontSize: 10, fill: '#566858' }} />
+                    <YAxis tick={{ fontSize: 11, fill: '#566858' }} />
                     <Tooltip />
                     <Bar dataKey={yKey} radius={[6, 6, 0, 0]}>
                       {chartData.map((entry, idx) => (
                         <Cell
                           key={entry[xKey] || idx}
-                          fill={entry.insi_highlight_color || '#2563eb'}
+                          fill={entry.insi_highlight_color || '#28754E'}
                         />
                       ))}
                     </Bar>
@@ -799,13 +799,13 @@ export default function UniversalConnectorHub({
 
           <div className="uch-legend-strip">
             <span className="uch-legend-item">
-              <i style={{ background: '#2563eb' }} /> Standard Unit
+              <i style={{ background: '#28754E' }} /> Standard Unit
             </span>
             <span className="uch-legend-item">
-              <i style={{ background: '#FF3B5C' }} /> Flagged Anomaly / Bottom Performer (#FF3B5C)
+              <i style={{ background: '#C44C3C' }} /> Flagged Anomaly / Bottom Performer
             </span>
             <span className="uch-legend-item">
-              <i style={{ background: '#00FF88' }} /> Top Leader (#00FF88)
+              <i style={{ background: '#7FA65C' }} /> Top Leader
             </span>
           </div>
         </div>

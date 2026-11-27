@@ -178,4 +178,13 @@ test('matchLocalCommandRouter routes real site actions, flags consequential acti
   const unsupportedEmail = matchLocalCommandRouter('Hey, INSI, send email to the CEO');
   assert.equal(unsupportedEmail.recognized, false);
   assert.ok(unsupportedEmail.honestReason.includes('cannot perform external'));
+
+  const projectDesireMatch = matchLocalCommandRouter('Hey Incy, stand on Project Desire');
+  assert.equal(projectDesireMatch.recognized, true);
+  assert.equal(projectDesireMatch.route.id, 'perch_project_dossier');
+
+  const downloadMatch = matchLocalCommandRouter('Hey Incy, download report');
+  assert.equal(downloadMatch.recognized, true);
+  assert.equal(downloadMatch.route.id, 'export_pdf');
 });
+

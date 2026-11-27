@@ -141,14 +141,14 @@ export default function ReleaseCenter() {
                 style={{
                   padding: '6px 8px',
                   borderRadius: 8,
-                  border: svc.limitReached ? '1px solid #ef4444' : '1px solid rgba(148, 163, 184, 0.35)',
-                  background: svc.limitReached ? 'rgba(239, 68, 68, 0.08)' : 'transparent',
+                  border: svc.limitReached ? '1px solid #C44C3C' : '1px solid #CBD7C6',
+                  background: svc.limitReached ? '#F8DFD5' : 'transparent',
                   fontSize: 11
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
                   <span>{svc.name}</span>
-                  <span style={{ color: svc.limitReached ? '#dc2626' : '#0d9488' }}>
+                  <span style={{ color: svc.limitReached ? '#C44C3C' : '#28754E' }}>
                     {svc.limitReached ? 'Limit Reached' : 'OK'}
                   </span>
                 </div>

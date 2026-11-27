@@ -3,14 +3,15 @@ import hyderabadDataset from './hyderabad_metro_stations.json';
 import shoppingMallDataset from './shopping_mall_sales.json';
 import metroAnnouncementUrl from '../hyderabad-metro-announcement.mp3';
 import { createRoot } from 'react-dom/client';
-import { Activity, BarChart3, Search, SlidersHorizontal, RotateCcw, Download, FileSpreadsheet, FileText, Upload, ChevronDown, Menu, X, Database, Sparkles, ArrowUpRight, Layers3, Globe2, Volume2, Moon, Sun, GitCompareArrows, Building2, BookOpen, Gauge, Radio, CalendarPlus, Check } from 'lucide-react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, PieChart, Pie, Cell, Legend } from 'recharts';
+import { Activity, BarChart3, Search, SlidersHorizontal, RotateCcw, Download, FileSpreadsheet, FileText, Upload, ChevronDown, Menu, X, Database, Sparkles, ArrowUpRight, Layers3, Globe2, Volume2, Moon, Sun, GitCompareArrows, Building2, BookOpen, Gauge, Radio, CalendarPlus, Check, LayoutGrid, Compass, Settings, HelpCircle } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell, Legend } from 'recharts';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import html2canvas from 'html2canvas';
 import * as XLSX from 'xlsx';
 import './dashboard-redesign.css';
 import './styles.css';
+import './observatory-theme.css';
 import RetailCommandCenter from './v2/RetailCommandCenter.jsx';
 import V2Workspace from './v2/V2Workspace.jsx';
 import DatasetCompare from './v2/DatasetCompare.jsx';
@@ -22,10 +23,17 @@ import { playButtonClick, recordRealQuotaUsage } from './v2/uiSound.js';
 import { insi } from './v2/insiController.js';
 
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.0.0';
-const COLORS = ['#2563eb','#0d9488','#d97706','#7c3aed','#e11d48','#0284c7','#65a30d','#ea580c'];
+const COLORS = ['#28754E','#C44C3C','#CA9839','#7FA65C','#3B8A61','#D46E5A','#A67C2E','#566858'];
 const nice = key => String(key).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const isLinkField = key => /(^|[_\s-])(url|link|href|hyperlink)([_\s-]|$)/i.test(String(key).trim());
 const chartTick = value => { const text=String(value??''); return text.length>10?`${text.slice(0,9)}…`:text; };
+const formatClockTime = dateObj => {
+ try {
+  return dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+ } catch {
+  return 'Now';
+ }
+};
 
 function GitHubLogo({ size = 15 }) {
  return (
@@ -69,11 +77,48 @@ function App(){
  const [bootSplash,setBootSplash]=useState(true);
  const [calendarDrawerOpen,setCalendarDrawerOpen]=useState(false);
  const [calendarSavedToast,setCalendarSavedToast]=useState('');
+ const [exportMenuOpen,setExportMenuOpen]=useState(false);
+ const [lastRefreshedAt,setLastRefreshedAt]=useState(()=>new Date());
+ const [activityLog,setActivityLog]=useState(()=>[
+  {
+   id: 'init-dataset',
+   title: 'Dataset loaded',
+   detail: `Shopping Mall & Retail Sales · ${getRecords(shoppingMallDataset).length.toLocaleString()} records`,
+   time: formatClockTime(new Date()),
+   tone: 'green'
+  }
+ ]);
+ const exportMenuRef=useRef(null);
+
+ const pushActivity = useCallback((title, detail, tone = 'green') => {
+  const now = new Date();
+  setLastRefreshedAt(now);
+  setActivityLog(prev => [
+   { id: `${now.getTime()}-${Math.random().toString(36).slice(2, 6)}`, title, detail, time: formatClockTime(now), tone },
+   ...prev
+  ].slice(0, 6));
+ }, []);
 
  useEffect(()=>{
   const timer=setTimeout(()=>setBootSplash(false),1350);
   return ()=>clearTimeout(timer);
  },[]);
+
+ useEffect(()=>{
+  if(!exportMenuOpen)return;
+  const handleOutside=e=>{
+   if(exportMenuRef.current&&!exportMenuRef.current.contains(e.target)){
+    setExportMenuOpen(false);
+   }
+  };
+  const handleKey=e=>{ if(e.key==='Escape')setExportMenuOpen(false); };
+  document.addEventListener('mousedown',handleOutside);
+  document.addEventListener('keydown',handleKey);
+  return ()=>{
+   document.removeEventListener('mousedown',handleOutside);
+   document.removeEventListener('keydown',handleKey);
+  };
+ },[exportMenuOpen]);
 
  const fields=useMemo(()=>{const keys=[];rows.forEach(r=>Object.keys(r).filter(k=>!k.startsWith('_insightboard_')&&!isLinkField(k)).forEach(k=>{if(!keys.includes(k))keys.push(k)}));return keys;},[rows]);
  const numericFields=useMemo(()=>fields.filter(k=>{const vals=rows.map(r=>r[k]).filter(v=>v!==null&&v!==undefined&&String(v).trim()!=='');return vals.length>0&&vals.filter(v=>typeof v==='number'||(typeof v==='string'&&v.trim()!==''&&Number.isFinite(Number(v)))).length/vals.length>=0.7;}),[fields,rows]);
@@ -128,10 +173,11 @@ function App(){
   ].join('\r\n');
   downloadBlob(new Blob([icsLines], { type: 'text/calendar;charset=utf-8' }), 'insightboard-executive-review.ics');
   setCalendarSavedToast('Downloaded universal .ics calendar invite (works on Android, iOS, Windows & macOS).');
+  pushActivity('Calendar invite exported', calendarEventDetails.title, 'ochre');
   insi.celebrate();
  }
 
- function reset(){playButtonClick();setFilters({});setSearch('');setPage(1);setNotice('Filters and search reset.');insi.smile();}
+ function reset(){playButtonClick();setFilters({});setSearch('');setPage(1);setNotice('Filters and search reset.');pushActivity('Filters reset', `${datasetName} · all records visible`, 'sage');insi.smile();}
  const setDataset = useCallback((data,name,presetName='custom')=>{
   const clean=getRecords(data);
   setRows(clean);
@@ -144,12 +190,13 @@ function App(){
   }
   setFilters({});setSearch('');setPage(1);setSort({key:'',dir:'asc'});
   setNotice(`Loaded ${clean.length.toLocaleString()} records from "${name}". All KPIs, filters, charts, and tables now reflect this dataset.`);
+  pushActivity('Dataset refreshed', `${name} · ${clean.length.toLocaleString()} records`, 'green');
   if(presetName==='custom'){
    insi.magicImport();
   }else{
    insi.viewCharts();
   }
- },[]);
+ },[pushActivity]);
 
  const logoTitle=preset==='mall'?'Shopping Mall & Retail Portfolio':preset==='metro'?'Hyderabad Metro Rail':`Imported Data · ${datasetName}`;
  const [audioStatus,setAudioStatus]=useState('');
@@ -277,9 +324,18 @@ function App(){
    void switchPreset(plan.switchPreset);
    steps.push(`Switched dataset to ${plan.switchPreset === 'metro' ? 'Hyderabad Metro Rail' : 'Shopping Mall & Retail Sales'}`);
   }
+  if (plan.playMetroAudio && !plan.switchPreset) {
+   void playMetroAnnouncement({ forceReplay: true });
+   steps.push('Played Hyderabad Metro station announcement audio');
+  }
   if (plan.toggleTheme) {
-   setTheme(plan.toggleTheme);
-   steps.push(`Switched theme to ${plan.toggleTheme} mode`);
+   if (plan.toggleTheme === 'toggle') {
+    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
+    steps.push('Toggled workspace theme');
+   } else {
+    setTheme(plan.toggleTheme);
+    steps.push(`Switched theme to ${plan.toggleTheme} mode`);
+   }
   }
   if (plan.openCalendar) {
    setCalendarDrawerOpen(true);
@@ -297,8 +353,8 @@ function App(){
    steps.push(`Filtered dashboard records by "${plan.searchQuery}"`);
   }
   if (plan.sortField && fields.includes(plan.sortField)) {
-   setSort({ key: plan.sortField, dir: 'desc' });
-   steps.push(`Sorted records by ${nice(plan.sortField)}`);
+   setSort({ key: plan.sortField, dir: plan.sortDir || 'desc' });
+   steps.push(`Sorted records by ${nice(plan.sortField)} (${plan.sortDir || 'desc'})`);
   }
   if (plan.openTable !== null && plan.openTable !== undefined) {
    setTableOpen(Boolean(plan.openTable));
@@ -310,6 +366,29 @@ function App(){
   if (plan.switchTab) {
    setActiveTab(plan.switchTab);
    steps.push(`Navigated to ${plan.switchTab} module`);
+  }
+  if (plan.scrollDirection && typeof window !== 'undefined') {
+   if (plan.scrollDirection === 'down') {
+    window.scrollBy({ top: 520, behavior: 'smooth' });
+    steps.push('Scrolled down workspace');
+   } else if (plan.scrollDirection === 'up') {
+    window.scrollBy({ top: -520, behavior: 'smooth' });
+    steps.push('Scrolled up workspace');
+   } else if (plan.scrollDirection === 'top') {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    steps.push('Scrolled to top of workspace');
+   } else if (plan.scrollDirection === 'bottom') {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    steps.push('Scrolled to bottom of workspace');
+   }
+  }
+  if (plan.triggerAiSummary && typeof document !== 'undefined') {
+   setActiveTab('studio');
+   setTimeout(() => {
+    const genBtn = document.querySelector('[data-testid="generate-summary-btn"], .v2-generate-btn, button[aria-label*="Generate" i]');
+    if (genBtn && typeof genBtn.click === 'function') genBtn.click();
+   }, 220);
+   steps.push('Triggered AI Executive Summary generation');
   }
 
   if (allowDownload && plan.exportAppFormat) {
@@ -360,7 +439,7 @@ function App(){
   }
 
   return steps;
- }, [activeTab, fields, switchPreset]);
+ }, [activeTab, fields, playMetroAnnouncement, switchPreset]);
 
  // Handle Hands-Free Voice Actions from INSI ("Hey INSI, switch to Hyderabad Metro", "Hey INSI, download PDF", etc.)
  const handleVoiceCommandAction = useCallback((payload) => {
@@ -378,10 +457,10 @@ function App(){
   }
  }, [executeWebsiteAutomation]);
 
- async function importFile(e){const file=e.target.files?.[0];if(!file)return;playButtonClick();if(audioRef.current){audioRef.current.pause();setAudioStatus('');}try{const text=await file.text();const raw=file.name.toLowerCase().endsWith('.csv')?parseCSV(text):JSON.parse(text);insi.scanSecurity({text,rows:Array.isArray(raw)?raw:[],filename:file.name});setDataset(raw,file.name,'custom');}catch(err){setNotice(`Import failed: ${err.message}`);insi.react('error');}e.target.value='';}
- function exportCSV(){playButtonClick();const cols=fields;const text=[cols.map(csvCell).join(','),...filtered.map(r=>cols.map(k=>csvCell(r[k])).join(','))].join('\r\n');downloadBlob(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8;'}),'insightboard-vdb-filtered-data.csv');setNotice(`Exported ${filtered.length} filtered records to CSV.`);insi.react('export');}
- function exportExcel(){playButtonClick();const clean=filtered.map(r=>Object.fromEntries(fields.map(k=>[nice(k),r[k]===undefined||r[k]===null?'':typeof r[k]==='object'?JSON.stringify(r[k]):r[k]])));const ws=XLSX.utils.json_to_sheet(clean);ws['!cols']=fields.map(k=>({wch:Math.min(32,Math.max(12,nice(k).length+3))}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Filtered Data');const meta=XLSX.utils.aoa_to_sheet([['InsightBoard VDB (Visual Dashboard) Export'],['Version',`v${APP_VERSION}`],['Dataset',datasetName],['Records',filtered.length],['Generated',new Date().toLocaleString()],['Note','Contains the currently filtered records.']]);XLSX.utils.book_append_sheet(wb,meta,'Report Info');XLSX.writeFile(wb,'insightboard-vdb-filtered-data.xlsx');setNotice(`Exported ${filtered.length} filtered records to Excel.`);insi.react('export');}
- async function exportPDF(){playButtonClick();try{setBusy(true);insi.react('export');if(activeTab!=='overview'&&activeTab!=='all'){setActiveTab('overview');}setNotice('Preparing report and rendering the six visible charts…');await document.fonts?.ready;await new Promise(resolve=>setTimeout(resolve,700));const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const width=doc.internal.pageSize.getWidth();doc.setFontSize(18);doc.setTextColor(25,48,74);doc.text(`InsightBoard VDB v${APP_VERSION} — Visual Data Report`,14,14);try{const logoPath=preset==='metro'?'/assets/hyderabad-metro-logo.webp':null;if(logoPath){const response=await fetch(logoPath);if(response.ok){const blob=await response.blob();const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});doc.addImage(dataUrl,'WEBP',width-39,6,24,15);}}}catch(e){console.warn('Preset logo could not be embedded in PDF',e);}doc.setFontSize(9);doc.setTextColor(80,95,115);doc.text(`Dataset: ${datasetName} | Records: ${filtered.length} | Generated: ${new Date().toLocaleString()}`,14,21);doc.text(`Active filters: ${Object.entries(filters).filter(([,v])=>v).map(([k,v])=>`${nice(k)}=${v}`).join(' · ')||'None'}${search.trim()?` | Search: ${search.trim()}`:''}`,14,27,{maxWidth:width-28});const cards=[...document.querySelectorAll('.charts-grid .chart-card')];if(cards.length){let count=0;for(const card of cards){if(count%2===0){if(count>0)doc.addPage();doc.setFontSize(10);doc.setTextColor(25,48,74);doc.text(`Dashboard charts (${count+1}–${Math.min(count+2,cards.length)} of ${cards.length})`,14,35);}const canvas=await html2canvas(card,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false,allowTaint:false,windowWidth:Math.max(card.scrollWidth,card.clientWidth),windowHeight:Math.max(card.scrollHeight,card.clientHeight)});const img=canvas.toDataURL('image/png');const margin=14,gap=6,cardW=(width-margin*2-gap)/2,cardH=78,x=margin+(count%2)*(cardW+gap),y=40;doc.addImage(img,'PNG',x,y,cardW,cardH,undefined,'FAST');count++;}if(cards.length!==6){setNotice(`Note: the current view rendered ${cards.length} chart panels. The PDF will include all panels currently shown.`);}}else{doc.setFontSize(11);doc.text('No charts are currently visible. Clear filters or import records to generate charts.',14,42);}doc.addPage();doc.setFontSize(16);doc.setTextColor(25,48,74);doc.text('Filtered Data Table',14,15);doc.setFontSize(9);doc.text(`Showing ${filtered.length} records; PDF table includes up to 1,000 rows and first 12 fields. Use Excel export for the complete filtered dataset.`,14,21);autoTable(doc,{startY:26,head:[fields.slice(0,12).map(nice)],body:filtered.slice(0,1000).map(r=>fields.slice(0,12).map(k=>typeof r[k]==='object'?JSON.stringify(r[k]):String(r[k]??''))),styles:{fontSize:6,cellPadding:1.5,overflow:'linebreak'},headStyles:{fillColor:[37,99,235]},margin:{left:10,right:10}});doc.save('insightboard-vdb-visual-report.pdf');setNotice(`PDF exported with ${cards.length} chart panels and up to ${Math.min(filtered.length,1000)} data rows.`);insi.celebrate();}catch(err){console.error(err);setNotice(`PDF export failed: ${err.message}. Please retry or use Excel export.`);insi.react('error');}finally{setBusy(false);}}
+ async function importFile(e){const file=e.target.files?.[0];if(!file)return;playButtonClick();setExportMenuOpen(false);if(audioRef.current){audioRef.current.pause();setAudioStatus('');}try{const text=await file.text();const raw=file.name.toLowerCase().endsWith('.csv')?parseCSV(text):JSON.parse(text);insi.scanSecurity({text,rows:Array.isArray(raw)?raw:[],filename:file.name});setDataset(raw,file.name,'custom');}catch(err){setNotice(`Import failed: ${err.message}`);insi.react('error');}e.target.value='';}
+ function exportCSV(){playButtonClick();setExportMenuOpen(false);const cols=fields;const text=[cols.map(csvCell).join(','),...filtered.map(r=>cols.map(k=>csvCell(r[k])).join(','))].join('\r\n');downloadBlob(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8;'}),'insightboard-vdb-filtered-data.csv');setNotice(`Exported ${filtered.length} filtered records to CSV.`);pushActivity('CSV report exported', `${filtered.length.toLocaleString()} filtered records`, 'coral');}
+ function exportExcel(){playButtonClick();setExportMenuOpen(false);const clean=filtered.map(r=>Object.fromEntries(fields.map(k=>[nice(k),r[k]===undefined||r[k]===null?'':typeof r[k]==='object'?JSON.stringify(r[k]):r[k]])));const ws=XLSX.utils.json_to_sheet(clean);ws['!cols']=fields.map(k=>({wch:Math.min(32,Math.max(12,nice(k).length+3))}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Filtered Data');const meta=XLSX.utils.aoa_to_sheet([['InsightBoard VDB (Visual Dashboard) Export'],['Version',`v${APP_VERSION}`],['Dataset',datasetName],['Records',filtered.length],['Generated',new Date().toLocaleString()],['Note','Contains the currently filtered records.']]);XLSX.utils.book_append_sheet(wb,meta,'Report Info');XLSX.writeFile(wb,'insightboard-vdb-filtered-data.xlsx');setNotice(`Exported ${filtered.length} filtered records to Excel.`);pushActivity('Excel workbook exported', `${filtered.length.toLocaleString()} filtered records`, 'coral');}
+ async function exportPDF(){playButtonClick();setExportMenuOpen(false);try{setBusy(true);if(activeTab!=='overview'&&activeTab!=='all'){setActiveTab('overview');}setNotice('Preparing report and rendering the six visible charts…');await document.fonts?.ready;await new Promise(resolve=>setTimeout(resolve,700));const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const width=doc.internal.pageSize.getWidth();doc.setFontSize(18);doc.setTextColor(35,61,46);doc.text(`InsightBoard VDB v${APP_VERSION} — Visual Data Report`,14,14);try{const logoPath=preset==='metro'?'/assets/hyderabad-metro-logo.webp':null;if(logoPath){const response=await fetch(logoPath);if(response.ok){const blob=await response.blob();const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});doc.addImage(dataUrl,'WEBP',width-39,6,24,15);}}}catch(e){console.warn('Preset logo could not be embedded in PDF',e);}doc.setFontSize(9);doc.setTextColor(86,104,88);doc.text(`Dataset: ${datasetName} | Records: ${filtered.length} | Generated: ${new Date().toLocaleString()}`,14,21);doc.text(`Active filters: ${Object.entries(filters).filter(([,v])=>v).map(([k,v])=>`${nice(k)}=${v}`).join(' · ')||'None'}${search.trim()?` | Search: ${search.trim()}`:''}`,14,27,{maxWidth:width-28});const cards=[...document.querySelectorAll('.charts-grid .chart-card')];if(cards.length){let count=0;for(const card of cards){if(count%2===0){if(count>0)doc.addPage();doc.setFontSize(10);doc.setTextColor(35,61,46);doc.text(`Dashboard charts (${count+1}–${Math.min(count+2,cards.length)} of ${cards.length})`,14,35);}const canvas=await html2canvas(card,{scale:2,backgroundColor:'#FAF8EE',useCORS:true,logging:false,allowTaint:false,windowWidth:Math.max(card.scrollWidth,card.clientWidth),windowHeight:Math.max(card.scrollHeight,card.clientHeight)});const img=canvas.toDataURL('image/png');const margin=14,gap=6,cardW=(width-margin*2-gap)/2,cardH=78,x=margin+(count%2)*(cardW+gap),y=40;doc.addImage(img,'PNG',x,y,cardW,cardH,undefined,'FAST');count++;}if(cards.length!==6){setNotice(`Note: the current view rendered ${cards.length} chart panels. The PDF will include all panels currently shown.`);}}else{doc.setFontSize(11);doc.text('No charts are currently visible. Clear filters or import records to generate charts.',14,42);}doc.addPage();doc.setFontSize(16);doc.setTextColor(35,61,46);doc.text('Filtered Data Table',14,15);doc.setFontSize(9);doc.text(`Showing ${filtered.length} records; PDF table includes up to 1,000 rows and first 12 fields. Use Excel export for the complete filtered dataset.`,14,21);autoTable(doc,{startY:26,head:[fields.slice(0,12).map(nice)],body:filtered.slice(0,1000).map(r=>fields.slice(0,12).map(k=>typeof r[k]==='object'?JSON.stringify(r[k]):String(r[k]??''))),styles:{fontSize:6,cellPadding:1.5,overflow:'linebreak'},headStyles:{fillColor:[40,117,78]},margin:{left:10,right:10}});doc.save('insightboard-vdb-visual-report.pdf');setNotice(`PDF exported with ${cards.length} chart panels and up to ${Math.min(filtered.length,1000)} data rows.`);pushActivity('PDF report exported', `${cards.length} charts · ${filtered.length.toLocaleString()} rows`, 'coral');}catch(err){console.error(err);setNotice(`PDF export failed: ${err.message}. Please retry or use Excel export.`);}finally{setBusy(false);}}
  exportHandlersRef.current = { exportPDF, exportExcel, exportCSV };
 
  const v2Analytics=useMemo(()=>({
@@ -400,15 +479,6 @@ function App(){
   playButtonClick();
   setActiveTab(tabId);
   setSidebarOpen(false);
-  if(tabId==='overview'){
-   insi.viewCharts();
-  }else if(tabId==='connector'){
-   insi.magicImport();
-  }else if(tabId==='studio'){
-   insi.heavyAi();
-  }else if(tabId==='quotas'){
-   insi.observe();
-  }
  }
 
  const googleCalUrl = useMemo(() => {
@@ -437,7 +507,110 @@ function App(){
   return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
  }, [calendarEventDetails]);
 
+ // Derived Observatory live metadata & cluster breakdown (computed strictly from active dataset)
+ const formattedHeaderDate = useMemo(() => {
+  try {
+   return new Date().toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).toUpperCase();
+  } catch {
+   return 'LIVE SESSION';
+  }
+ }, []);
+
+ const activeTabMetaLabel = useMemo(() => {
+  const map = {
+   overview: 'WORKSPACE OVERVIEW',
+   connector: 'DATASETS & HEY INSI',
+   intelligence: preset === 'mall' ? 'EXPLORE · MALL & SALES' : 'EXPLORE · STATS HUB',
+   studio: 'AI INSIGHTS & VOICE',
+   compare: 'REPORTS & COMPARE',
+   quotas: 'SETTINGS & QUOTAS',
+   help: 'HELP & SUPPORT',
+   all: 'ALL MODULES EXPANDED'
+  };
+  return map[activeTab] || 'WORKSPACE OVERVIEW';
+ }, [activeTab, preset]);
+
+ const timeRangeText = useMemo(() => {
+  if (dateGroups.length >= 2) {
+   return `${dateGroups[0].name} — ${dateGroups[dateGroups.length - 1].name}`;
+  }
+  if (dateGroups.length === 1) {
+   return dateGroups[0].name;
+  }
+  return `${rows.length.toLocaleString()} active rows`;
+ }, [dateGroups, rows.length]);
+
+ const clusterField = useMemo(() => {
+  return categoricalFields.find(k => /category|mall_zone|line|corridor|sector|lease_status|topic/i.test(k)) || primaryCategory;
+ }, [categoricalFields, primaryCategory]);
+
+ const clusterBreakdown = useMemo(() => {
+  if (!clusterField || !filtered.length) return { slices: [], totalDistinct: 0 };
+  const counts = new Map();
+  filtered.forEach(r => {
+   const label = String(r[clusterField] ?? 'Other').trim() || 'Other';
+   counts.set(label, (counts.get(label) || 0) + 1);
+  });
+  const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const total = filtered.length;
+  const top3 = entries.slice(0, 3).map(([name, count]) => ({
+   name,
+   count,
+   pct: Math.round((count / total) * 100)
+  }));
+  const restCount = entries.slice(3).reduce((s, [, c]) => s + c, 0);
+  if (restCount > 0) {
+   top3.push({ name: 'Other', count: restCount, pct: Math.max(1, Math.round((restCount / total) * 100)) });
+  }
+  return { slices: top3, totalDistinct: entries.length };
+ }, [clusterField, filtered]);
+
+ const liveIntelligence = useMemo(() => {
+  if (!filtered.length) {
+   return {
+    headline: 'No matching records in the current filter view.',
+    summary: 'Reset active filters or broaden your search query to restore live metrics and supporting records across the dataset.',
+    supportingCount: 0
+   };
+  }
+  const leader = chartGroups[0];
+  const metricLabel = primaryMetric ? nice(primaryMetric) : 'record volume';
+  if (leader && primaryMetric) {
+   const overallAvg = avg(primaryMetric);
+   const diffPct = overallAvg ? Math.round(((leader.value - overallAvg) / overallAvg) * 100) : 0;
+   const leadWord = diffPct >= 0 ? `${diffPct}% above` : `${Math.abs(diffPct)}% below`;
+   return {
+    headline: `${leader.name} leads ${metricLabel.toLowerCase()}.`,
+    summary: `${leader.name} averages ${Number(leader.value).toLocaleString(undefined, { maximumFractionDigits: 2 })} (${leadWord} the dataset average of ${Number(overallAvg).toLocaleString(undefined, { maximumFractionDigits: 2 })}) across ${filtered.length.toLocaleString()} active records in ${datasetName}.`,
+    supportingCount: filtered.length
+   };
+  }
+  return {
+   headline: `${filtered.length.toLocaleString()} active records analyzed across ${fields.length} fields.`,
+   summary: `All charts, filters, and export tables are synchronized live with ${datasetName}. Open the supporting data table or AI insights workspace to inspect deeper patterns.`,
+   supportingCount: filtered.length
+  };
+ }, [filtered, chartGroups, primaryMetric, datasetName, fields.length]);
+
+ const activeFilterCount = useMemo(() => {
+  return Object.values(filters).filter(Boolean).length + (search.trim() ? 1 : 0);
+ }, [filters, search]);
+
+ const primaryTrendSeries = useMemo(() => {
+  if (dateGroups.length > 1) return dateGroups;
+  return chartGroups.map(g => ({ name: g.name, value: g.value }));
+ }, [dateGroups, chartGroups]);
+
+ const primaryNavItems = [
+  { id: 'overview', label: 'Overview', icon: LayoutGrid },
+  { id: 'connector', label: 'Datasets', icon: Database, testId: 'tab-universal-connector' },
+  { id: 'intelligence', label: 'Explore', icon: Compass },
+  { id: 'studio', label: 'AI insights', icon: Sparkles },
+  { id: 'compare', label: 'Reports', icon: FileText }
+ ];
+
  const chartProps={margin:{top:8,right:12,left:0,bottom:4}};
+
  return <div className={`app-shell theme-${theme}`}>
   <InsiPetBot
    datasetName={datasetName}
@@ -461,226 +634,452 @@ function App(){
     </div>
    </div>
   )}
-  <aside className={`sidebar ${sidebarOpen?'open':'closed'}`}>
-   <div className="brand">
-    <div className="brand-icon"><BarChart3 size={24}/></div>
-    <div><strong>InsightBoard VDB</strong><span>Dashboard that works for you</span></div>
-    <button className="icon-btn mobile-only" onClick={()=>setSidebarOpen(false)} aria-label="Close menu"><X/></button>
+
+  {/* Desktop Sidebar + Mobile/Tablet Slide-Over Drawer */}
+  <aside className={`obs-sidebar ${sidebarOpen?'open':''}`} aria-label="Workspace navigation">
+   <div className="obs-brand">
+    <span className="obs-brand-bar" aria-hidden="true"/>
+    <div className="obs-brand-text">
+     <strong>INSIGHT</strong>
+     <div className="obs-brand-sub"><span>BOARD</span><span>/</span><span>DATA INTELLIGENCE</span></div>
+    </div>
+    <button type="button" className="obs-drawer-close" onClick={()=>setSidebarOpen(false)} aria-label="Close navigation menu">
+     <X size={16}/>
+    </button>
    </div>
-   <div className="side-label">WORKSPACE MODULES</div>
-   <button type="button" className={`nav-item ${activeTab==='overview'?'active':''}`} onClick={()=>handleSwitchTab('overview','Overview & 6 Charts')}><Activity size={18}/> Overview &amp; 6 Charts</button>
-   <button type="button" className={`nav-item ${activeTab==='connector'?'active':''}`} onClick={()=>handleSwitchTab('connector','Data Dropzone & Hey INSI')}><Radio size={18}/> Dropzone &amp; Hey INSI</button>
-   <button type="button" className={`nav-item ${activeTab==='intelligence'?'active':''}`} onClick={()=>handleSwitchTab('intelligence','Decision & Stats Hub')}><Building2 size={18}/> {preset==='mall'?'Mall & Sales Suite':'Decision & Stats Hub'}</button>
-   <button type="button" className={`nav-item ${activeTab==='studio'?'active':''}`} onClick={()=>handleSwitchTab('studio','AI, Gnani Voice & Sign In')}><Sparkles size={18}/> AI, Gnani Voice &amp; Sign In</button>
-   <button type="button" className={`nav-item ${activeTab==='compare'?'active':''}`} onClick={()=>handleSwitchTab('compare','Compare Datasets')}><GitCompareArrows size={18}/> Compare Datasets</button>
-   <button type="button" className={`nav-item ${activeTab==='quotas'?'active':''}`} onClick={()=>handleSwitchTab('quotas','Usage & Quotas')}><Gauge size={18}/> Usage &amp; Quotas</button>
-   <div className="side-label filter-heading"><span>DYNAMIC FILTERS</span><SlidersHorizontal size={15}/></div>
-   <div className="filter-list">{filterFields.map(key=><label className="filter-control" key={key}><span>{nice(key)}</span><div className="select-wrap"><select value={filters[key]||''} onChange={e=>{playButtonClick();setFilters(p=>({...p,[key]:e.target.value}));setPage(1)}}><option value="">All {nice(key).toLowerCase()}</option>{(options[key]||[]).map(v=><option key={v} value={v}>{v}</option>)}</select><ChevronDown size={14}/></div></label>)}</div>
-   <button className="reset-btn" onClick={reset}><RotateCcw size={15}/> Reset filters</button>
-   <div className="sidebar-bottom">
-    <div className="data-status"><span className="status-dot"/><div><b>Dataset active</b><small>{rows.length.toLocaleString()} records loaded</small></div></div>
-    <small className="version">INSIGHTBOARD VDB · v{APP_VERSION}</small>
+
+   <div className="obs-side-section">WORKSPACE</div>
+   <nav className="obs-nav-list" aria-label="Primary workspace sections">
+    {primaryNavItems.map(item => {
+     const IconComp = item.icon;
+     const isActive = activeTab === item.id;
+     return (
+      <button
+       key={item.id}
+       type="button"
+       className={`obs-nav-btn workspace-tab-btn ${isActive ? 'active' : ''}`}
+       onClick={() => handleSwitchTab(item.id)}
+       data-testid={item.testId}
+      >
+       <IconComp size={16}/>
+       <span>{item.label}</span>
+      </button>
+     );
+    })}
+   </nav>
+
+   <div className="obs-side-section">MANAGE</div>
+   <nav className="obs-nav-list" aria-label="Workspace management">
+    <button
+     type="button"
+     className={`obs-nav-btn workspace-tab-btn ${activeTab === 'quotas' ? 'active' : ''}`}
+     onClick={() => handleSwitchTab('quotas')}
+    >
+     <Settings size={16}/>
+     <span>Settings</span>
+    </button>
+    <button
+     type="button"
+     className={`obs-nav-btn workspace-tab-btn ${activeTab === 'help' ? 'active' : ''}`}
+     onClick={() => handleSwitchTab('help')}
+    >
+     <HelpCircle size={16}/>
+     <span>Help &amp; support</span>
+    </button>
+    <button
+     type="button"
+     className={`obs-nav-btn ${activeTab === 'all' ? 'active' : ''}`}
+     onClick={() => handleSwitchTab(activeTab === 'all' ? 'overview' : 'all')}
+    >
+     <Layers3 size={16}/>
+     <span>{activeTab === 'all' ? 'Compact view' : 'Expand all'}</span>
+    </button>
+   </nav>
+
+   <div className="obs-sidebar-spacer"/>
+
+   <div className="obs-workspace-card">
+    <span className="obs-avatar" aria-hidden="true">DH</span>
+    <div className="obs-workspace-card-copy">
+     <strong>Dipayan&apos;s workspace</strong>
+     <small>INSIGHTBOARD · v{APP_VERSION}</small>
+    </div>
    </div>
   </aside>
-  {sidebarOpen&&<div className="scrim" onClick={()=>setSidebarOpen(false)}/>}
-  <main className="main-area">
-   <header className="topbar">
-    <button className="icon-btn" onClick={()=>setSidebarOpen(!sidebarOpen)} aria-label="Toggle sidebar"><Menu/></button>
-    <div className="top-search"><Search size={18}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} onKeyDown={e=>{if(e.key==='Enter'&&search.trim()){const q=search.trim();if(/^(?:hey\b|hi\b|hello\b|wake\b|nci\b|insi\b|nc\b|switch\b|show\b|open\b|export\b|dark\b|light\b|dance\b|flex\b|roam\b|reset\b|hyderabad\b)/i.test(q)&&typeof window.insiExecuteCommand==='function'){e.preventDefault();const cmd=q;setSearch('');window.insiExecuteCommand(cmd);}}}} placeholder={`Search ${fields.slice(0,3).map(nice).join(', ')||'records'}…`}/><kbd>⌕</kbd></div>
-    <div className="top-actions">
-     <button type="button" className="btn btn-light theme-toggle" onClick={()=>{playButtonClick();setTheme(theme==='light'?'dark':'light')}} aria-label={`Switch to ${theme==='light'?'dark':'light'} mode`} title={`Switch to ${theme==='light'?'dark':'light'} mode`}>
-      {theme==='light'?<Moon size={16}/>:<Sun size={16}/>}<span>{theme==='light'?'Dark':'Light'}</span>
-     </button>
-     <label className="dataset-switch" title="Choose active dataset or preset">
-      <span>Dataset</span>
-      <select value={preset} onChange={e=>switchPreset(e.target.value)} disabled={busy}>
-       <option value="mall">Shopping Mall &amp; Retail Sales</option>
-       <option value="metro">Hyderabad Metro Rail</option>
-       {(preset==='custom'||Boolean(customDataset.rows))&&<option value="custom">Imported Data{customDataset.name?` (${customDataset.name})`:''}</option>}
-      </select>
-     </label>
-     <label className="btn btn-light upload-btn"><Upload size={16}/> <span>Import JSON / CSV</span><input type="file" accept=".json,.csv,application/json,text/csv" onChange={importFile} /></label>
-     <button className="btn btn-light excel-btn" onClick={exportExcel}><FileSpreadsheet size={16}/><span>Excel</span></button>
-     <button className="btn btn-primary" onClick={exportCSV}><Download size={16}/><span>CSV</span></button>
-     <button className="btn btn-light pdf-btn" onClick={exportPDF} disabled={busy}><FileText size={16}/><span>{busy?'Preparing…':'PDF + 6 Charts'}</span></button>
+  {sidebarOpen && <div className="obs-scrim" onClick={() => setSidebarOpen(false)}/>}
+
+  {/* Tablet & Mobile Top Navigation Header */}
+  <header className="obs-mobile-header">
+   <div className="obs-mobile-toprow">
+    <div className="obs-brand">
+     <span className="obs-brand-bar" aria-hidden="true"/>
+     <div className="obs-brand-text">
+      <strong>INSIGHT</strong>
+      <div className="obs-brand-sub"><span>BOARD</span><span>/</span><span>DATA INTELLIGENCE</span></div>
+     </div>
+    </div>
+    <div className="obs-mobile-header-actions">
      <button
       type="button"
-      className="btn btn-light"
-      onClick={() => {
-       playButtonClick();
-       setCalendarDrawerOpen(v => !v);
-       setCalendarSavedToast('');
-      }}
-      title="Add Active Dataset Review to Calendar (Device-Independent)"
-      aria-expanded={calendarDrawerOpen}
-      data-testid="add-to-calendar-toggle"
+      className="obs-menu-trigger"
+      onClick={() => { playButtonClick(); setSidebarOpen(v => !v); }}
+      aria-expanded={sidebarOpen}
+      aria-label="Open workspace menu"
      >
-      <CalendarPlus size={15}/><span>Calendar</span>
+      <span>Menu</span>
+      <ChevronDown size={14}/>
      </button>
-     <a
-      className="btn btn-light github-repo-btn"
-      href="https://github.com/Dipayanhaldar/insightboard-dual-dataset"
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label="Open GitHub Repository"
-      title="Open GitHub Repository"
+     <button
+      type="button"
+      className="obs-avatar"
+      onClick={() => handleSwitchTab('studio')}
+      title="Account, AI Studio & Preferences"
+      aria-label="Open account and AI studio"
      >
-      <GitHubLogo size={15}/><span>GitHub Repo</span>
-     </a>
+      DH
+     </button>
     </div>
-   </header>
+   </div>
+   <nav className="obs-tablet-tabs" aria-label="Tablet module tabs">
+    {primaryNavItems.map(item => (
+     <button
+      key={item.id}
+      type="button"
+      className={`obs-tablet-tab ${activeTab === item.id ? 'active' : ''}`}
+      onClick={() => handleSwitchTab(item.id)}
+     >
+      {item.label}
+     </button>
+    ))}
+   </nav>
+  </header>
 
-   {/* Hidden Device-Independent "Add to Calendar" Popover Drawer */}
-   {calendarDrawerOpen && (
-    <section
-     className="notice"
-     style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'stretch',
-      gap: 10,
-      margin: '12px 24px 0',
-      padding: '16px 18px',
-      borderRadius: 14,
-      background: 'var(--card, #ffffff)',
-      border: '1px solid var(--line, #cbd5e1)',
-      boxShadow: '0 10px 28px rgba(15, 23, 42, 0.12)'
-     }}
-     aria-label="Add Dataset Executive Review to Calendar"
-     data-testid="calendar-drawer"
-    >
-     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-       <CalendarPlus size={18} style={{ color: '#2563eb' }} />
-       <strong>Schedule Dataset Executive Review (Device-Independent Calendar Sync)</strong>
-      </div>
-      <button type="button" onClick={() => setCalendarDrawerOpen(false)} aria-label="Close calendar drawer">
-       <X size={16} />
-      </button>
-     </div>
-     <div style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--ink, #0f172a)' }}>
-      <div><strong>Auto-Fetched Title:</strong> {calendarEventDetails.title}</div>
-      <div style={{ marginTop: 4, color: 'var(--muted, #475569)' }}>
-       <strong>Auto-Fetched KPI Summary:</strong> {calendarEventDetails.description}
-      </div>
-     </div>
-     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+  {/* Main Observatory Workspace Canvas */}
+  <main className="obs-main">
+   <div className="obs-content">
+    {/* Editorial Date & Status Metadata Bar */}
+    <div className="obs-meta-bar">
+     <div className="obs-meta-date">{formattedHeaderDate} &nbsp;/&nbsp; {activeTabMetaLabel}</div>
+     <div className="obs-meta-right">
+      <span className="obs-live-tag">LIVE WORKSPACE</span>
       <button
        type="button"
-       className="btn btn-primary compact"
-       onClick={handleDownloadUniversalIcs}
-       data-testid="download-ics-btn"
+       className="obs-icon-pill-btn"
+       onClick={() => { playButtonClick(); setTheme(theme === 'light' ? 'dark' : 'light'); }}
+       aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+       title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
       >
-       <Download size={14} />
-       <span>Download Universal .ICS (iOS / Android / Windows / macOS)</span>
+       {theme === 'light' ? <Moon size={14}/> : <Sun size={14}/>}
+       <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
       </button>
-      <a
-       className="btn btn-light compact"
-       href={googleCalUrl}
-       target="_blank"
-       rel="noopener noreferrer"
+      <button
+       type="button"
+       className="obs-icon-pill-btn"
+       onClick={() => { playButtonClick(); setCalendarDrawerOpen(v => !v); setCalendarSavedToast(''); }}
+       aria-expanded={calendarDrawerOpen}
+       data-testid="add-to-calendar-toggle"
+       title="Schedule Dataset Review in Calendar"
       >
-       <CalendarPlus size={14} />
-       <span>Google Calendar</span>
-       <ArrowUpRight size={12} />
-      </a>
-      <a
-       className="btn btn-light compact"
-       href={outlookCalUrl}
-       target="_blank"
-       rel="noopener noreferrer"
+       <CalendarPlus size={14}/>
+       <span>Calendar</span>
+      </button>
+      <button
+       type="button"
+       className="obs-avatar obs-desktop-avatar"
+       onClick={() => handleSwitchTab('studio')}
+       title="Account & AI Studio"
+       aria-label="Account and AI Studio"
       >
-       <CalendarPlus size={14} />
-       <span>Microsoft Outlook</span>
-       <ArrowUpRight size={12} />
-      </a>
+       DH
+      </button>
      </div>
-     {calendarSavedToast && (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#059669', fontWeight: 600 }}>
-       <Check size={14} />
-       <span>{calendarSavedToast}</span>
-      </div>
-     )}
-    </section>
-   )}
-
-   <div className="content">
-    <div className="page-intro">
-     <div>
-      <div className="made-in-india-pill">
-       <span className="india-dot" aria-hidden="true"/>
-       <strong>Made in India</strong>
-       <span className="pill-divider">·</span>
-       <span>Dashboard that works for you</span>
-      </div>
-      <h1>InsightBoard VDB</h1>
-      <p>{preset==='mall'
-       ?'Visual intelligence for Shopping Mall & Retail Sales. Explore KPIs, What-If simulations, AI insights, and instant reports.'
-       :preset==='metro'
-       ?'Transit and station analytics for Hyderabad Metro Rail with interactive filters, KPIs, and multi-format export.'
-       :`Data-driven workspace for "${datasetName}" (${fields.length} detected fields). All charts, KPIs, and stats adapt to your uploaded file.`}</p>
-      <div className="dataset-line"><Database size={14}/><span>{datasetName}</span><span className="dot-sep">·</span><span>{filtered.length.toLocaleString()} matching records</span></div>
-     </div>
-     <div className="dataset-brand">
-      {preset==='metro'?<img src="/assets/hyderabad-metro-logo.webp" alt="Hyderabad Metro logo"/>:<div className="dataset-logo custom-logo"><Building2 size={22}/></div>}
-      <div>
-       <strong>{logoTitle}</strong>
-       <small>{preset==='mall'?'16 Anchor & Specialty Tenants · 6 Zones':preset==='metro'?'Station reference dataset (isolated preset)':`${rows.length.toLocaleString()} uploaded rows · ${fields.length} columns`}</small>
-       {preset==='metro'&& (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-         {audioStatus && <small role="status">{audioStatus}</small>}
-         <button
-          type="button"
-          className="btn btn-light compact"
-          style={{ padding: '4px 9px', fontSize: 11.5 }}
-          onClick={() => void playMetroAnnouncement({ forceReplay: true })}
-         >
-          <Volume2 size={13}/> <span>Replay Station Announcement</span>
-         </button>
-        </div>
-       )}
-      </div>
-     </div>
-     <div className="intro-chip"><span className="live-dot"/> Live BI · v{APP_VERSION} <ArrowUpRight size={16}/></div>
     </div>
-    {busy&&<div className="notice" role="status">Loading selected dataset…</div>}
-    {notice&&<div className="notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss message"><X size={14}/></button></div>}
-    <section className="kpi-grid">
-     <Kpi icon={<Database/>} label="Matching records" value={filtered.length.toLocaleString()} sub={`of ${rows.length.toLocaleString()} total rows`} color="blue"/>
-     <Kpi icon={<Layers3/>} label="Fields detected" value={fields.length} sub="schema columns active" color="teal"/>
-     <Kpi icon={<Globe2/>} label={primaryCategory?nice(primaryCategory):'Categories'} value={primaryCategory?new Set(filtered.map(r=>String(r[primaryCategory]??'')).filter(Boolean)).size:'—'} sub={primaryCategory?'distinct segments':'no categorical field detected'} color="purple"/>
-     <Kpi icon={<Activity/>} label={primaryMetric?`Avg. ${nice(primaryMetric)}`:'Numeric fields'} value={primaryMetric?Number(avg(primaryMetric)).toLocaleString(undefined,{maximumFractionDigits:2}):numericFields.length} sub={primaryMetric?`Sum: ${filtered.reduce((s,r)=>s+(Number(r[primaryMetric])||0),0).toLocaleString(undefined,{maximumFractionDigits:2})}`:'no numeric metric detected'} color="orange"/>
+
+    {/* Editorial Display Headline */}
+    <section className="obs-hero">
+     <h1>Your data, in a <em>clearer orbit.</em></h1>
+     <p>
+      {preset === 'mall'
+       ? 'Explore signals, compare datasets, and turn Shopping Mall & Retail Sales data into decisions.'
+       : preset === 'metro'
+       ? 'Explore Hyderabad Metro Rail station signals, corridor analytics, and instant reports.'
+       : `Explore signals for "${datasetName}" (${fields.length} detected fields) with live filters, AI insights, and multi-format export.`}
+     </p>
     </section>
 
-    <nav className="workspace-tabs-bar" aria-label="Workspace module tabs">
-     <div className="workspace-tabs-group">
-      <button type="button" className={`workspace-tab-btn ${activeTab==='overview'?'active':''}`} onClick={()=>handleSwitchTab('overview','Overview & 6 Charts')}>
-       <BarChart3 size={15}/> <span>Overview &amp; 6 Charts</span>
-      </button>
-      <button type="button" className={`workspace-tab-btn ${activeTab==='connector'?'active':''}`} onClick={()=>handleSwitchTab('connector','Data Dropzone & Hey INSI')} data-testid="tab-universal-connector">
-       <Radio size={15}/> <span>Data Dropzone &amp; Hey INSI</span>
-      </button>
-      <button type="button" className={`workspace-tab-btn ${activeTab==='intelligence'?'active':''}`} onClick={()=>handleSwitchTab('intelligence','Decision & Statistical Hub')}>
-       <Building2 size={15}/> <span>{preset==='mall'?'Mall & Sales Command Hub':'Decision & Statistical Hub'}</span>
-      </button>
-      <button type="button" className={`workspace-tab-btn ${activeTab==='studio'?'active':''}`} onClick={()=>handleSwitchTab('studio','AI, Gnani Voice & Sign In')}>
-       <Sparkles size={15}/> <span>AI, Gnani Voice &amp; Sign In</span>
-      </button>
-      <button type="button" className={`workspace-tab-btn ${activeTab==='compare'?'active':''}`} onClick={()=>handleSwitchTab('compare','Compare Datasets')}>
-       <GitCompareArrows size={15}/> <span>Compare Datasets</span>
-      </button>
-      <button type="button" className={`workspace-tab-btn ${activeTab==='quotas'?'active':''}`} onClick={()=>handleSwitchTab('quotas','Usage & Quotas')}>
-       <Gauge size={15}/> <span>Usage &amp; Quotas</span>
-      </button>
+    {/* Control Strip: Active Dataset, Time Range, Last Refreshed, Export CTA */}
+    <section className="obs-control-strip" aria-label="Dataset and export controls">
+     <div className="obs-control-group">
+      <label className="obs-control-label" htmlFor="obs-dataset-select">ACTIVE DATASET</label>
+      <div className="obs-control-box">
+       <div className="obs-dataset-select-row">
+        <select
+         id="obs-dataset-select"
+         value={preset}
+         onChange={e => switchPreset(e.target.value)}
+         disabled={busy}
+        >
+         <option value="mall">Shopping Mall &amp; Retail Sales</option>
+         <option value="metro">Hyderabad Metro Rail</option>
+         {(preset === 'custom' || Boolean(customDataset.rows)) && (
+          <option value="custom">Imported Data{customDataset.name ? ` (${customDataset.name})` : ''}</option>
+         )}
+        </select>
+        <ChevronDown size={15}/>
+       </div>
+       <span className="obs-control-sub">
+        {rows.length.toLocaleString()} records · {preset === 'custom' ? 'Uploaded CSV/JSON' : 'JSON source'}
+       </span>
+      </div>
      </div>
-     <div className="workspace-tabs-meta">
-      <button type="button" className={`workspace-tab-btn secondary ${activeTab==='all'?'active':''}`} onClick={()=>handleSwitchTab(activeTab==='all'?'overview':'all')}>
-       <Layers3 size={14}/> <span>{activeTab==='all'?'Compact Tab View':'Expand All Modules'}</span>
-      </button>
-     </div>
-    </nav>
 
-    {(activeTab==='connector'||activeTab==='all')&&(
+     <div className="obs-control-group">
+      <span className="obs-control-label">TIME RANGE</span>
+      <div className="obs-control-box">
+       <span className="obs-time-value">{timeRangeText}</span>
+       <span className="obs-control-sub">{dateField ? `Detected from ${nice(dateField)}` : `${fields.length} schema columns`}</span>
+      </div>
+     </div>
+
+     <div className="obs-control-group obs-refreshed-group">
+      <span className="obs-control-label">LAST REFRESHED</span>
+      <div className="obs-refreshed-box">
+       <span className="obs-refreshed-value">Today, {formatClockTime(lastRefreshedAt)}</span>
+      </div>
+     </div>
+
+     <div className="obs-export-wrap" ref={exportMenuRef}>
+      <button
+       type="button"
+       className="obs-btn-primary"
+       onClick={() => { playButtonClick(); setExportMenuOpen(v => !v); }}
+       aria-expanded={exportMenuOpen}
+       aria-haspopup="menu"
+       disabled={busy}
+      >
+       <ArrowUpRight size={15}/>
+       <span>{busy ? 'Preparing…' : 'Export report'}</span>
+      </button>
+
+      {exportMenuOpen && (
+       <div className="obs-export-menu" role="menu" aria-label="Export and import options">
+        <button type="button" className="obs-export-menu-item" role="menuitem" onClick={exportPDF} disabled={busy}>
+         <FileText size={15}/>
+         <span>Export PDF + 6 Charts</span>
+        </button>
+        <button type="button" className="obs-export-menu-item" role="menuitem" onClick={exportExcel}>
+         <FileSpreadsheet size={15}/>
+         <span>Export Excel (.xlsx)</span>
+        </button>
+        <button type="button" className="obs-export-menu-item" role="menuitem" onClick={exportCSV}>
+         <Download size={15}/>
+         <span>Export CSV (.csv)</span>
+        </button>
+        <div className="obs-export-divider"/>
+        <label className="obs-export-menu-item" role="menuitem">
+         <Upload size={15}/>
+         <span>Import JSON / CSV file…</span>
+         <input type="file" accept=".json,.csv,application/json,text/csv" onChange={importFile} />
+        </label>
+        <button
+         type="button"
+         className="obs-export-menu-item"
+         role="menuitem"
+         onClick={() => {
+          setExportMenuOpen(false);
+          setCalendarDrawerOpen(true);
+          setCalendarSavedToast('');
+         }}
+        >
+         <CalendarPlus size={15}/>
+         <span>Schedule Calendar (.ics)</span>
+        </button>
+        <a
+         className="obs-export-menu-item"
+         role="menuitem"
+         href="https://github.com/Dipayanhaldar/insightboard-dual-dataset"
+         target="_blank"
+         rel="noopener noreferrer"
+         onClick={() => setExportMenuOpen(false)}
+        >
+         <GitHubLogo size={15}/>
+         <span>Open GitHub Repository</span>
+        </a>
+       </div>
+      )}
+     </div>
+    </section>
+
+    {/* Hyderabad Metro Authentic Station Announcement Strip (Preserved) */}
+    {preset === 'metro' && (
+     <section className="obs-metro-strip" aria-label="Hyderabad Metro station announcement">
+      <div className="obs-metro-brand">
+       <img src="/assets/hyderabad-metro-logo.webp" alt="Hyderabad Metro logo"/>
+       <div>
+        <strong>Hyderabad Metro Rail</strong>
+        <small>{audioStatus || 'Station reference dataset · authentic station announcement ready'}</small>
+       </div>
+      </div>
+      <button
+       type="button"
+       className="obs-btn-secondary"
+       onClick={() => void playMetroAnnouncement({ forceReplay: true })}
+      >
+       <Volume2 size={15}/>
+       <span>Replay Station Announcement</span>
+      </button>
+     </section>
+    )}
+
+    {/* Calendar Drawer (Preserved) */}
+    {calendarDrawerOpen && (
+     <section
+      className="obs-calendar-drawer"
+      aria-label="Add Dataset Executive Review to Calendar"
+      data-testid="calendar-drawer"
+     >
+      <div className="obs-calendar-drawer-head">
+       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <CalendarPlus size={18} style={{ color: 'var(--obs-green)' }} />
+        <strong>Schedule Dataset Executive Review</strong>
+       </div>
+       <button type="button" className="obs-btn-secondary" onClick={() => setCalendarDrawerOpen(false)} aria-label="Close calendar drawer">
+        <X size={15} />
+       </button>
+      </div>
+      <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--obs-ink)' }}>
+       <div><strong>Auto-Fetched Title:</strong> {calendarEventDetails.title}</div>
+       <div style={{ marginTop: 4, color: 'var(--obs-muted)' }}>
+        <strong>KPI Summary:</strong> {calendarEventDetails.description}
+       </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+       <button
+        type="button"
+        className="obs-btn-primary"
+        style={{ minHeight: 38, padding: '8px 14px' }}
+        onClick={handleDownloadUniversalIcs}
+        data-testid="download-ics-btn"
+       >
+        <Download size={14} />
+        <span>Download Universal .ICS</span>
+       </button>
+       <a className="obs-btn-secondary" href={googleCalUrl} target="_blank" rel="noopener noreferrer">
+        <CalendarPlus size={14} />
+        <span>Google Calendar</span>
+        <ArrowUpRight size={12} />
+       </a>
+       <a className="obs-btn-secondary" href={outlookCalUrl} target="_blank" rel="noopener noreferrer">
+        <CalendarPlus size={14} />
+        <span>Microsoft Outlook</span>
+        <ArrowUpRight size={12} />
+       </a>
+      </div>
+      {calendarSavedToast && (
+       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--obs-green)', fontWeight: 600 }}>
+        <Check size={14} />
+        <span>{calendarSavedToast}</span>
+       </div>
+      )}
+     </section>
+    )}
+
+    {busy && <div className="notice" role="status">Loading selected dataset…</div>}
+    {notice && <div className="notice" role="status"><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Dismiss message"><X size={14}/></button></div>}
+
+    {/* 4 Tinted Observatory KPI Cards */}
+    <section className="kpi-grid" aria-label="Key performance metrics">
+     <Kpi
+      label="Total records"
+      value={filtered.length.toLocaleString()}
+      sub={filtered.length === rows.length ? `All ${rows.length.toLocaleString()} rows active` : `${Math.round((filtered.length / Math.max(1, rows.length)) * 100)}% of ${rows.length.toLocaleString()} rows`}
+      tone="green"
+     />
+     <Kpi
+      label="Fields detected"
+      value={fields.length.toLocaleString()}
+      sub={`${numericFields.length} numeric · ${categoricalFields.length} categorical`}
+      tone="coral"
+     />
+     <Kpi
+      label={primaryCategory ? nice(primaryCategory) : 'Categories'}
+      value={primaryCategory ? new Set(filtered.map(r => String(r[primaryCategory] ?? '')).filter(Boolean)).size.toLocaleString() : '—'}
+      sub={primaryCategory ? `Distinct ${nice(primaryCategory).toLowerCase()} segments` : 'No categorical field detected'}
+      tone="ochre"
+     />
+     <Kpi
+      label={primaryMetric ? `Avg. ${nice(primaryMetric)}` : 'Numeric fields'}
+      value={primaryMetric ? Number(avg(primaryMetric)).toLocaleString(undefined, { maximumFractionDigits: 2 }) : numericFields.length.toLocaleString()}
+      sub={primaryMetric ? `Sum: ${filtered.reduce((s, r) => s + (Number(r[primaryMetric]) || 0), 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : 'Weighted dataset metric'}
+      tone="sage"
+     />
+    </section>
+
+    {/* REFINE VIEW — Dynamic Schema Filters & Live Search / Hey INSI Command Input */}
+    <section className="obs-refine-panel" aria-label="Refine view filters">
+     <div className="obs-refine-head">
+      <div className="obs-refine-left">
+       <span className="obs-refine-kicker">REFINE VIEW</span>
+       <div className="obs-search-inline">
+        <Search size={14}/>
+        <input
+         value={search}
+         onChange={e => { setSearch(e.target.value); setPage(1); }}
+         onKeyDown={e => {
+          if (e.key === 'Enter' && search.trim()) {
+           const q = search.trim();
+           if (/^(?:hey\b|hi\b|hello\b|wake\b|nci\b|insi\b|nc\b|switch\b|show\b|open\b|export\b|dark\b|light\b|dance\b|flex\b|roam\b|reset\b|hyderabad\b)/i.test(q) && typeof window.insiExecuteCommand === 'function') {
+            e.preventDefault();
+            const cmd = q;
+            setSearch('');
+            window.insiExecuteCommand(cmd);
+           }
+          }
+         }}
+         placeholder={`Search ${fields.slice(0, 3).map(nice).join(', ') || 'records'} or run Hey INSI…`}
+         aria-label="Search dataset records or run INSI command"
+        />
+       </div>
+      </div>
+      <div className="obs-refine-actions">
+       <label className="obs-btn-secondary" style={{ position: 'relative', cursor: 'pointer', minHeight: 32, padding: '5px 10px', fontSize: 12 }}>
+        <Upload size={13}/>
+        <span>Import JSON / CSV</span>
+        <input type="file" accept=".json,.csv,application/json,text/csv" onChange={importFile} style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }} />
+       </label>
+       <button type="button" className="obs-reset-text-btn" onClick={reset}>
+        Reset{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+       </button>
+      </div>
+     </div>
+
+     <div className="obs-filter-grid">
+      {filterFields.map(key => (
+       <label className="obs-filter-item" key={key}>
+        <span>{nice(key)}</span>
+        <div className="obs-filter-select-wrap">
+         <select
+          value={filters[key] || ''}
+          onChange={e => {
+           playButtonClick();
+           const nextVal = e.target.value;
+           setFilters(p => ({ ...p, [key]: nextVal }));
+           setPage(1);
+           pushActivity('Filter updated', `${nice(key)}: ${nextVal || 'All'}`, 'ochre');
+          }}
+         >
+          <option value="">All {nice(key).toLowerCase()}</option>
+          {(options[key] || []).map(v => <option key={v} value={v}>{v}</option>)}
+         </select>
+         <ChevronDown size={13}/>
+        </div>
+       </label>
+      ))}
+     </div>
+    </section>
+
+    {/* Module Views (Preserved & Restyled) */}
+    {(activeTab === 'connector' || activeTab === 'all') && (
      <UniversalConnectorHub
       rows={rows}
       fields={fields}
@@ -693,85 +1092,432 @@ function App(){
      />
     )}
 
-    {(activeTab==='quotas'||activeTab==='all')&&(
-     <UsageQuotasPanel />
-    )}
-
-    {(activeTab==='intelligence'||activeTab==='all')&&(
+    {(activeTab === 'intelligence' || activeTab === 'all') && (
      <RetailCommandCenter rows={filtered} fields={fields} datasetName={datasetName} preset={preset} />
     )}
 
-    {(activeTab==='compare'||activeTab==='all')&&(
-     <DatasetCompare rows={rows} datasetName={datasetName} />
-    )}
-
-    {(activeTab==='studio'||activeTab==='all')&&(
+    {(activeTab === 'studio' || activeTab === 'all') && (
      <V2Workspace
       analytics={v2Analytics}
       rows={rows}
       fields={fields}
       numericFields={numericFields}
       datasetName={datasetName}
-      sourceIsUploaded={preset==='custom'}
+      sourceIsUploaded={preset === 'custom'}
      />
     )}
 
-    {(activeTab==='overview'||activeTab==='all')&&(<>
-     <div className="section-heading"><div><h2>Interactive Data Visualizations</h2><p>Six schema-aware charts synchronized with your active dataset and filters.</p></div><div style={{display:'flex',alignItems:'center',gap:8}}><button type="button" className="btn btn-light compact" onClick={()=>{playButtonClick();setTableOpen(v=>!v)}}><Database size={14}/><span>{tableOpen?'Hide Data Table':`Open Data Table (${filtered.length.toLocaleString()} rows)`}</span></button><span className="result-pill">{filtered.length.toLocaleString()} results</span></div></div>
-     {filtered.length===0?<div className="empty-state"><Search size={28}/><h3>No matching records</h3><p>Try another search or reset filters.</p><button className="btn btn-primary" onClick={reset}>Reset filters</button></div>:<section className="charts-grid">
-      <ChartCard title={primaryMetric?`${nice(primaryMetric)} by ${nice(primaryCategory||'record')}`:`Records by ${nice(primaryCategory||'record')}`} subtitle={primaryMetric?'Average value per category':'Record count per category'}><ResponsiveContainer width="100%" height="100%"><BarChart data={chartGroups} {...chartProps}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0"/><XAxis dataKey="name" tick={{fontSize:10,fill:'#64748b'}} tickFormatter={chartTick} interval={0} angle={-24} textAnchor="end" height={60}/><YAxis tick={{fontSize:11,fill:'#64748b'}}/><Tooltip/><Bar dataKey="value" name={primaryMetric?nice(primaryMetric):'Records'} fill="#2563eb" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></ChartCard>
-      <ChartCard title={dateField?`${nice(primaryMetric||'Records')} over ${nice(dateField)}`:'Category distribution'} subtitle={dateField?'Trend across detected time period':'Share of records by category'}><ResponsiveContainer width="100%" height="100%">{dateGroups.length>1?<LineChart data={dateGroups} {...chartProps}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0"/><XAxis dataKey="name" tick={{fontSize:10,fill:'#64748b'}} tickFormatter={chartTick} interval="preserveStartEnd" minTickGap={14}/><YAxis tick={{fontSize:11,fill:'#64748b'}}/><Tooltip/><Line type="monotone" dataKey="value" stroke="#0d9488" strokeWidth={3} dot={{r:3}}/></LineChart>:<PieChart><Pie data={chartGroups.slice(0,8)} dataKey="count" nameKey="name" innerRadius="45%" outerRadius="75%" paddingAngle={3}>{chartGroups.slice(0,8).map((e,i)=><Cell key={e.name} fill={COLORS[i%COLORS.length]}/>)}</Pie><Tooltip/><Legend verticalAlign="bottom" height={28} wrapperStyle={{fontSize:10,color:'#64748b'}}/></PieChart>}</ResponsiveContainer></ChartCard>
-      <ChartCard title="Top categories" subtitle="Record count by category"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartGroups} layout="vertical" margin={{top:5,right:12,left:12,bottom:0}}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0"/><XAxis type="number" tick={{fontSize:10,fill:'#64748b'}}/><YAxis type="category" dataKey="name" width={92} tick={{fontSize:9,fill:'#64748b'}} tickFormatter={chartTick}/><Tooltip/><Bar dataKey="count" name="Records" fill="#7c3aed" radius={[0,5,5,0]}/></BarChart></ResponsiveContainer></ChartCard>
-      <ChartCard title="Numeric field summary" subtitle="Average value per numeric column"><ResponsiveContainer width="100%" height="100%"><BarChart data={numericStats.map(x=>({name:nice(x.key),value:Number(x.avg.toFixed(2))}))} {...chartProps}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0"/><XAxis dataKey="name" tick={{fontSize:10,fill:'#64748b'}} tickFormatter={chartTick} interval={0} angle={-22} textAnchor="end" height={60}/><YAxis tick={{fontSize:11,fill:'#64748b'}}/><Tooltip/><Bar dataKey="value" name="Average" fill="#d97706" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></ChartCard>
-      <ChartCard title="Numeric totals by category" subtitle="Total sum per category"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartGroups} {...chartProps}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0"/><XAxis dataKey="name" tick={{fontSize:10,fill:'#64748b'}} tickFormatter={chartTick} interval={0} angle={-24} textAnchor="end" height={60}/><YAxis tick={{fontSize:11,fill:'#64748b'}}/><Tooltip/><Bar dataKey="total" name={primaryMetric?`Total ${nice(primaryMetric)}`:'Total records'} fill="#0d9488" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></ChartCard>
-      <ChartCard title="Record completeness" subtitle="Filled percentage per column"><ResponsiveContainer width="100%" height="100%"><BarChart data={fields.slice(0,8).map(k=>({name:nice(k),value:filtered.length?Math.round(filtered.filter(r=>r[k]!==null&&r[k]!==undefined&&String(r[k]).trim()!=='').length/filtered.length*100):0}))} layout="vertical" margin={{top:5,right:12,left:12,bottom:0}}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0"/><XAxis type="number" domain={[0,100]} unit="%" tick={{fontSize:10,fill:'#64748b'}}/><YAxis type="category" dataKey="name" width={92} tick={{fontSize:9,fill:'#64748b'}} tickFormatter={chartTick}/><Tooltip formatter={v=>`${v}%`}/><Bar dataKey="value" name="Filled records" fill="#e11d48" radius={[0,5,5,0]}/></BarChart></ResponsiveContainer></ChartCard>
-     </section>}
+    {(activeTab === 'compare' || activeTab === 'all') && (
+     <DatasetCompare rows={rows} datasetName={datasetName} />
+    )}
 
-     <section className="table-panel">
-      <div className="table-head"><div><h2>Dataset Records Explorer</h2><p>Sortable, filterable table generated from the active schema.</p></div><div className="table-tools"><button type="button" className="btn btn-light compact" onClick={()=>{playButtonClick();setTableOpen(v=>!v)}}>{tableOpen?'Collapse Table':`Expand Table (${filtered.length.toLocaleString()} rows)`}</button>{tableOpen&&<><span className="small-muted">Rows</span><select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1)}}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select></>}<button className="btn btn-light compact" onClick={exportExcel}><FileSpreadsheet size={15}/> Excel</button><button className="btn btn-light compact" onClick={exportCSV}><Download size={15}/> CSV</button></div></div>
-      {(tableOpen||activeTab==='all')&&<>
-       <div className="table-scroll"><table><thead><tr>{fields.slice(0,12).map(key=><th key={key}><button className="sort-btn" onClick={()=>{playButtonClick();setSort(p=>({key,dir:p.key===key&&p.dir==='asc'?'desc':'asc'}))}}>{nice(key)}{sort.key===key?(sort.dir==='asc'?' ↑':' ↓'):''}</button></th>)}</tr></thead><tbody>{pageRows.map((r,i)=><tr key={r._insightboard_id??i}>{fields.slice(0,12).map(key=><td key={key} className={key===fields[0]?'title-cell':''} title={String(r[key]??'')}>{r[key]===null||r[key]===undefined?'—':typeof r[key]==='object'?JSON.stringify(r[key]):String(r[key])}</td>)}</tr>)}</tbody></table></div>
-       <div className="table-foot"><span>Showing {filtered.length?((page-1)*pageSize+1):0}–{Math.min(page*pageSize,filtered.length)} of {filtered.length.toLocaleString()} records</span><div className="pagination"><button disabled={page<=1} onClick={()=>{playButtonClick();setPage(p=>p-1)}}>Previous</button><span>Page {page} of {pageCount}</span><button disabled={page>=pageCount} onClick={()=>{playButtonClick();setPage(p=>p+1)}}>Next</button></div></div>
-      </>}
+    {(activeTab === 'quotas' || activeTab === 'all') && (
+     <>
+      <section className="obs-settings-grid" aria-label="Workspace settings">
+       <div className="obs-panel-card">
+        <h3>Workspace appearance &amp; layout</h3>
+        <p>Customize display theme, module visibility, and calendar schedule exports.</p>
+        <div className="obs-setting-row">
+         <div>
+          <strong>Theme mode</strong>
+          <small>Observatory light palette is default; dark mode remains available.</small>
+         </div>
+         <button
+          type="button"
+          className="obs-btn-secondary"
+          onClick={() => { playButtonClick(); setTheme(theme === 'light' ? 'dark' : 'light'); }}
+         >
+          {theme === 'light' ? <Moon size={14}/> : <Sun size={14}/>}
+          <span>{theme === 'light' ? 'Switch to Dark' : 'Switch to Light'}</span>
+         </button>
+        </div>
+        <div className="obs-setting-row">
+         <div>
+          <strong>Workspace density</strong>
+          <small>View one focused module at a time or expand all modules together.</small>
+         </div>
+         <button
+          type="button"
+          className="obs-btn-secondary"
+          onClick={() => handleSwitchTab(activeTab === 'all' ? 'overview' : 'all')}
+         >
+          <Layers3 size={14}/>
+          <span>{activeTab === 'all' ? 'Compact view' : 'Expand all modules'}</span>
+         </button>
+        </div>
+       </div>
+       <div className="obs-panel-card">
+        <h3>Quick exports &amp; calendar sync</h3>
+        <p>Export the currently filtered dataset or generate a universal .ICS review invite.</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+         <button type="button" className="obs-btn-primary" style={{ minHeight: 38, padding: '8px 14px' }} onClick={exportPDF} disabled={busy}>
+          <FileText size={14}/><span>PDF + 6 Charts</span>
+         </button>
+         <button type="button" className="obs-btn-secondary" onClick={exportExcel}>
+          <FileSpreadsheet size={14}/><span>Excel</span>
+         </button>
+         <button type="button" className="obs-btn-secondary" onClick={exportCSV}>
+          <Download size={14}/><span>CSV</span>
+         </button>
+         <button type="button" className="obs-btn-secondary" onClick={() => { setCalendarDrawerOpen(true); setCalendarSavedToast(''); }}>
+          <CalendarPlus size={14}/><span>Calendar</span>
+         </button>
+        </div>
+       </div>
+      </section>
+      <UsageQuotasPanel />
+     </>
+    )}
+
+    {activeTab === 'help' && (
+     <section className="obs-settings-grid" aria-label="Help and support">
+      <div className="obs-panel-card">
+       <h3>Documentation &amp; Project Dossier</h3>
+       <p>Access the InsightBoard VDB documentation, GitHub source repository, and live release policy.</p>
+       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+        <a
+         className="obs-btn-primary"
+         style={{ minHeight: 38, padding: '8px 14px', textDecoration: 'none' }}
+         href="https://app.notion.com/p/405a0f05cdd281a4a971fd32474e0fbd"
+         target="_blank"
+         rel="noopener noreferrer"
+        >
+         <BookOpen size={14}/><span>Open Project Dossier</span><ArrowUpRight size={13}/>
+        </a>
+        <a
+         className="obs-btn-secondary"
+         href="https://github.com/Dipayanhaldar/insightboard-dual-dataset"
+         target="_blank"
+         rel="noopener noreferrer"
+        >
+         <GitHubLogo size={14}/><span>GitHub Repository</span><ArrowUpRight size={13}/>
+        </a>
+       </div>
+      </div>
+      <div className="obs-panel-card">
+       <h3>Hands-free &ldquo;Hey, INSI&rdquo; Voice Assistant</h3>
+       <p>Say &ldquo;Hey, INSI&rdquo; anytime to summon the INSI Dove assistant, or type commands in the Refine View search bar and press Enter.</p>
+       <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 12.5, color: 'var(--obs-muted)', lineHeight: 1.7 }}>
+        <li>&ldquo;Hey INSI, switch to Hyderabad Metro&rdquo; or &ldquo;play metro sound&rdquo;</li>
+        <li>&ldquo;Hey INSI, download PDF&rdquo;, &ldquo;download Excel&rdquo;, or &ldquo;download CSV&rdquo;</li>
+        <li>&ldquo;Hey INSI, generate summary&rdquo; or &ldquo;stand on Project Dossier&rdquo;</li>
+       </ul>
+      </div>
      </section>
-    </>)}
+    )}
 
+    {/* Overview: 6 Schema-Aware Charts + Intelligence & Recent Activity + Records Table */}
+    {(activeTab === 'overview' || activeTab === 'all') && (
+     <>
+      {filtered.length === 0 ? (
+       <div className="empty-state">
+        <Search size={28}/>
+        <h3>No matching records</h3>
+        <p>Try another search or reset filters to restore charts and supporting evidence.</p>
+        <button type="button" className="obs-btn-primary" onClick={reset}>Reset filters</button>
+       </div>
+      ) : (
+       <section className="charts-grid obs-six-charts" aria-label="Interactive data visualizations">
+        {/* Chart 1: Primary Trend / Signal Intensity over Time */}
+        <ChartCard
+         title={dateField && dateGroups.length > 1 ? `${nice(primaryMetric || 'Records')} over ${nice(dateField)}` : `${nice(primaryMetric || 'Records')} profile`}
+         subtitle={dateField && dateGroups.length > 1 ? `Trend across ${nice(dateField).toLowerCase()} · ${datasetName}` : `Distribution across top ${nice(primaryCategory || 'segments').toLowerCase()}`}
+         tag={primaryMetric ? nice(primaryMetric).split(' ')[0].toUpperCase() : 'SIGNAL'}
+        >
+         <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={primaryTrendSeries} {...chartProps}>
+           <defs>
+            <linearGradient id="obsAreaGrad" x1="0" y1="0" x2="0" y2="1">
+             <stop offset="5%" stopColor="#28754E" stopOpacity={0.22}/>
+             <stop offset="95%" stopColor="#28754E" stopOpacity={0.02}/>
+            </linearGradient>
+           </defs>
+           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#CBD7C6"/>
+           <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#566858' }} tickFormatter={chartTick} interval="preserveStartEnd" minTickGap={14}/>
+           <YAxis tick={{ fontSize: 10, fill: '#566858' }} width={58}/>
+           <Tooltip/>
+           <Area type="monotone" dataKey="value" name={primaryMetric ? nice(primaryMetric) : 'Records'} stroke="#28754E" strokeWidth={2.2} fill="url(#obsAreaGrad)" dot={{ r: 3.5, fill: '#28754E', stroke: '#FAF8EE', strokeWidth: 1.5 }} activeDot={{ r: 5, fill: '#28754E' }}/>
+          </AreaChart>
+         </ResponsiveContainer>
+        </ChartCard>
+
+        {/* Chart 2: Where Signals Cluster (Donut + Monospace Breakdown) */}
+        <ChartCard
+         title="Where records cluster"
+         subtitle={`Share of records by ${clusterField ? nice(clusterField).toLowerCase() : 'category'}`}
+         bodyClass="obs-donut-body"
+        >
+         <div className="obs-donut-layout">
+          <div className="obs-donut-chart-box">
+           <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+             <Pie
+              data={clusterBreakdown.slices}
+              dataKey="count"
+              nameKey="name"
+              innerRadius="58%"
+              outerRadius="82%"
+              paddingAngle={2}
+              stroke="#FAF8EE"
+              strokeWidth={2}
+             >
+              {clusterBreakdown.slices.map((entry, idx) => (
+               <Cell key={entry.name} fill={COLORS[idx % 4]}/>
+              ))}
+             </Pie>
+             <Tooltip formatter={(val, name) => [`${val} records`, name]}/>
+            </PieChart>
+           </ResponsiveContainer>
+           <div className="obs-donut-center">
+            <strong>{clusterBreakdown.totalDistinct}</strong>
+            <span>{clusterField ? nice(clusterField).split(' ').slice(-1)[0] : 'GROUPS'}</span>
+           </div>
+          </div>
+          <div className="obs-donut-legend" aria-label="Cluster breakdown">
+           {clusterBreakdown.slices.map((entry, idx) => (
+            <div className="obs-donut-legend-row" key={entry.name}>
+             <div className="obs-donut-legend-name">
+              <i style={{ background: COLORS[idx % 4] }} aria-hidden="true"/>
+              <span title={entry.name}>{entry.name}</span>
+             </div>
+             <span className="obs-donut-legend-pct">{entry.pct}%</span>
+            </div>
+           ))}
+          </div>
+         </div>
+        </ChartCard>
+
+        {/* Full-Width Observatory Intelligence + Recent Activity Split */}
+        <div className="obs-charts-divider-slot">
+         <div className="obs-insights-row">
+          <article className="obs-intelligence-card" aria-label="InsightBoard live intelligence">
+           <div>
+            <div className="obs-intel-kicker">
+             <i aria-hidden="true"/>
+             <span>INSIGHTBOARD INTELLIGENCE</span>
+            </div>
+            <h2>{liveIntelligence.headline}</h2>
+            <p>{liveIntelligence.summary}</p>
+           </div>
+           <div className="obs-intel-actions">
+            <button
+             type="button"
+             className="obs-evidence-btn"
+             onClick={() => { playButtonClick(); setTableOpen(true); }}
+            >
+             {liveIntelligence.supportingCount.toLocaleString()} SUPPORTING RECORDS
+            </button>
+            <button
+             type="button"
+             className="obs-evidence-btn"
+             onClick={() => handleSwitchTab('studio')}
+            >
+             EVIDENCE LINKED
+            </button>
+           </div>
+          </article>
+
+          <section className="obs-activity-card" aria-label="Recent workspace activity">
+           <div className="obs-activity-head">
+            <h2>Recent activity</h2>
+            <span>WORKSPACE HISTORY</span>
+           </div>
+           <ul className="obs-activity-list">
+            {activityLog.slice(0, 4).map(item => (
+             <li className="obs-activity-item" key={item.id}>
+              <div className="obs-activity-left">
+               <span className={`obs-activity-dot ${item.tone}`} aria-hidden="true"/>
+               <div>
+                <strong>{item.title}</strong>
+                <small>{item.detail}</small>
+               </div>
+              </div>
+              <span className="obs-activity-time">{item.time}</span>
+             </li>
+            ))}
+           </ul>
+          </section>
+         </div>
+
+         <div className="obs-subcharts-head">
+          <div>
+           <h2>Schema-aware breakdown</h2>
+           <p>Additional synchronized charts included automatically in PDF + 6 Charts exports.</p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+           <button type="button" className="obs-btn-secondary" onClick={() => { playButtonClick(); setTableOpen(v => !v); }}>
+            <Database size={14}/>
+            <span>{tableOpen ? 'Hide Data Table' : `Open Data Table (${filtered.length.toLocaleString()} rows)`}</span>
+           </button>
+          </div>
+         </div>
+        </div>
+
+        {/* Chart 3: Primary Metric by Primary Category */}
+        <ChartCard
+         title={primaryMetric ? `${nice(primaryMetric)} by ${nice(primaryCategory || 'record')}` : `Records by ${nice(primaryCategory || 'record')}`}
+         subtitle={primaryMetric ? 'Average value per category' : 'Record count per category'}
+        >
+         <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartGroups} {...chartProps}>
+           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#CBD7C6"/>
+           <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#566858' }} tickFormatter={chartTick} interval={0} angle={-24} textAnchor="end" height={60}/>
+           <YAxis tick={{ fontSize: 10, fill: '#566858' }} width={58}/>
+           <Tooltip/>
+           <Bar dataKey="value" name={primaryMetric ? nice(primaryMetric) : 'Records'} fill="#28754E" radius={[5, 5, 0, 0]}/>
+          </BarChart>
+         </ResponsiveContainer>
+        </ChartCard>
+
+        {/* Chart 4: Top Categories Record Count */}
+        <ChartCard title="Top categories" subtitle="Record count by category">
+         <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartGroups} layout="vertical" margin={{ top: 5, right: 12, left: 12, bottom: 0 }}>
+           <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#CBD7C6"/>
+           <XAxis type="number" tick={{ fontSize: 10, fill: '#566858' }}/>
+           <YAxis type="category" dataKey="name" width={92} tick={{ fontSize: 9.5, fill: '#566858' }} tickFormatter={chartTick}/>
+           <Tooltip/>
+           <Bar dataKey="count" name="Records" fill="#7FA65C" radius={[0, 5, 5, 0]}/>
+          </BarChart>
+         </ResponsiveContainer>
+        </ChartCard>
+
+        {/* Chart 5: Numeric Field Summary */}
+        <ChartCard title="Numeric field summary" subtitle="Average value per numeric column">
+         <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={numericStats.map(x => ({ name: nice(x.key), value: Number(x.avg.toFixed(2)) }))} {...chartProps}>
+           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#CBD7C6"/>
+           <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#566858' }} tickFormatter={chartTick} interval={0} angle={-22} textAnchor="end" height={60}/>
+           <YAxis tick={{ fontSize: 10, fill: '#566858' }} width={58}/>
+           <Tooltip/>
+           <Bar dataKey="value" name="Average" fill="#CA9839" radius={[5, 5, 0, 0]}/>
+          </BarChart>
+         </ResponsiveContainer>
+        </ChartCard>
+
+        {/* Chart 6: Record Completeness */}
+        <ChartCard title="Record completeness" subtitle="Filled percentage per column">
+         <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={fields.slice(0, 8).map(k => ({ name: nice(k), value: filtered.length ? Math.round(filtered.filter(r => r[k] !== null && r[k] !== undefined && String(r[k]).trim() !== '').length / filtered.length * 100) : 0 }))} layout="vertical" margin={{ top: 5, right: 12, left: 12, bottom: 0 }}>
+           <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#CBD7C6"/>
+           <XAxis type="number" domain={[0, 100]} unit="%" tick={{ fontSize: 10, fill: '#566858' }}/>
+           <YAxis type="category" dataKey="name" width={92} tick={{ fontSize: 9.5, fill: '#566858' }} tickFormatter={chartTick}/>
+           <Tooltip formatter={v => `${v}%`}/>
+           <Bar dataKey="value" name="Filled records" fill="#C44C3C" radius={[0, 5, 5, 0]}/>
+          </BarChart>
+         </ResponsiveContainer>
+        </ChartCard>
+       </section>
+      )}
+
+      {/* Dataset Records Explorer Table */}
+      <section className="table-panel">
+       <div className="table-head">
+        <div>
+         <h2>Dataset Records Explorer</h2>
+         <p>Sortable, filterable table generated from the active schema.</p>
+        </div>
+        <div className="table-tools">
+         <button type="button" className="obs-btn-secondary" onClick={() => { playButtonClick(); setTableOpen(v => !v); }}>
+          {tableOpen ? 'Collapse Table' : `Expand Table (${filtered.length.toLocaleString()} rows)`}
+         </button>
+         {tableOpen && (
+          <>
+           <span className="small-muted">Rows</span>
+           <select value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }} aria-label="Rows per page">
+            <option value={10}>10</option>
+            <option value={25}>25</option>
+            <option value={50}>50</option>
+           </select>
+          </>
+         )}
+         <button type="button" className="obs-btn-secondary" onClick={exportExcel}><FileSpreadsheet size={14}/><span>Excel</span></button>
+         <button type="button" className="obs-btn-secondary" onClick={exportCSV}><Download size={14}/><span>CSV</span></button>
+        </div>
+       </div>
+       {(tableOpen || activeTab === 'all') && (
+        <>
+         <div className="table-scroll">
+          <table>
+           <thead>
+            <tr>
+             {fields.slice(0, 12).map(key => (
+              <th key={key}>
+               <button className="sort-btn" onClick={() => { playButtonClick(); setSort(p => ({ key, dir: p.key === key && p.dir === 'asc' ? 'desc' : 'asc' })); }}>
+                {nice(key)}{sort.key === key ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''}
+               </button>
+              </th>
+             ))}
+            </tr>
+           </thead>
+           <tbody>
+            {pageRows.map((r, i) => (
+             <tr key={r._insightboard_id ?? i}>
+              {fields.slice(0, 12).map(key => (
+               <td key={key} className={key === fields[0] ? 'title-cell' : ''} title={String(r[key] ?? '')}>
+                {r[key] === null || r[key] === undefined ? '—' : typeof r[key] === 'object' ? JSON.stringify(r[key]) : String(r[key])}
+               </td>
+              ))}
+             </tr>
+            ))}
+           </tbody>
+          </table>
+         </div>
+         <div className="table-foot">
+          <span>Showing {filtered.length ? ((page - 1) * pageSize + 1) : 0}–{Math.min(page * pageSize, filtered.length)} of {filtered.length.toLocaleString()} records</span>
+          <div className="pagination">
+           <button disabled={page <= 1} onClick={() => { playButtonClick(); setPage(p => p - 1); }}>Previous</button>
+           <span>Page {page} of {pageCount}</span>
+           <button disabled={page >= pageCount} onClick={() => { playButtonClick(); setPage(p => p + 1); }}>Next</button>
+          </div>
+         </div>
+        </>
+       )}
+      </section>
+     </>
+    )}
+
+    {/* Tablet & Mobile Bottom Workspace Card + Manage Links (Matches Reference) */}
+    <section className="obs-bottom-workspace" aria-label="Workspace profile and management">
+     <div className="obs-workspace-card">
+      <span className="obs-avatar" aria-hidden="true">DH</span>
+      <div className="obs-workspace-card-copy">
+       <strong>Dipayan&apos;s workspace</strong>
+       <small>INSIGHTBOARD · v{APP_VERSION}</small>
+      </div>
+     </div>
+     <div className="obs-bottom-manage-links">
+      <button type="button" onClick={() => handleSwitchTab('quotas')}>Settings</button>
+      <button type="button" onClick={() => handleSwitchTab('help')}>Help &amp; support</button>
+      <button type="button" onClick={() => handleSwitchTab(activeTab === 'all' ? 'overview' : 'all')}>
+       {activeTab === 'all' ? 'Compact view' : 'Expand all'}
+      </button>
+     </div>
+    </section>
+
+    {/* Editorial Footer */}
     <footer className="app-footer">
      <div>
-      <span>InsightBoard VDB · Made in India · Dashboard that works for you · {new Date().getFullYear()}</span>
-      <small style={{display:'block',fontSize:'10px',opacity:0.78,marginTop:'2px',letterSpacing:'0.04em'}}>
-       version v{APP_VERSION}
-      </small>
+      <span>INSIGHTBOARD &nbsp;/&nbsp; MADE IN INDIA &nbsp;·&nbsp; LIVE WORKSPACE v{APP_VERSION} &nbsp;·&nbsp; {new Date().getFullYear()}</span>
      </div>
-     <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+     <div className="app-footer-actions">
       <a
-       className="btn btn-light compact github-repo-btn"
+       className="obs-btn-secondary"
        href="https://github.com/Dipayanhaldar/insightboard-dual-dataset"
        target="_blank"
        rel="noopener noreferrer"
        aria-label="Open GitHub Repository"
       >
-       <GitHubLogo size={14}/><span>GitHub Repo</span><ArrowUpRight size={13}/>
+       <GitHubLogo size={14}/><span>GitHub Repo</span><ArrowUpRight size={12}/>
       </a>
       <a
-       className="btn btn-light compact"
+       className="obs-btn-secondary"
        href="https://app.notion.com/p/405a0f05cdd281a4a971fd32474e0fbd"
        target="_blank"
        rel="noopener noreferrer"
        aria-label="Open Project Dossier in Notion"
       >
-       <BookOpen size={14}/><span>Project Dossier</span><ArrowUpRight size={13}/>
-      </a>
-      <a
-       className="v2-project-link-secondary"
-       href="https://github.com/Dipayanhaldar/insightboard-dual-dataset"
-       target="_blank"
-       rel="noopener noreferrer"
-       aria-label="Source repository"
-       title="Source repository"
-       style={{width:34,height:34,display:'inline-flex',alignItems:'center',justifyContent:'center',borderRadius:8,border:'1px solid var(--line)',color:'var(--muted)',opacity:0.55,textDecoration:'none'}}
-      >
-       <ArrowUpRight size={14}/>
+       <BookOpen size={14}/><span>Project Dossier</span><ArrowUpRight size={12}/>
       </a>
       <ReleaseCenter />
      </div>
@@ -780,6 +1526,33 @@ function App(){
   </main>
  </div>;
 }
-function Kpi({icon,label,value,sub,color}){return <div className="kpi-card"><div className={`kpi-icon ${color}`}>{icon}</div><div className="kpi-label">{label}</div><div className="kpi-value">{value}</div><div className="kpi-sub">{sub}</div></div>}
-function ChartCard({title,subtitle,children}){return <div className="chart-card"><div className="chart-card-head"><div><h3>{title}</h3><p>{subtitle}</p></div><button className="chart-menu" title="Chart visualization"><BarChart3 size={17}/></button></div><div className="chart-body">{children}</div></div>}
+
+function Kpi({ label, value, sub, tone = 'green' }) {
+ return (
+  <div className={`kpi-card tone-${tone}`}>
+   <div className="kpi-card-top">
+    <span className="kpi-label">{label}</span>
+    <span className={`kpi-square ${tone}`} aria-hidden="true"/>
+   </div>
+   <div className="kpi-value">{value}</div>
+   <div className="kpi-sub">{sub}</div>
+  </div>
+ );
+}
+
+function ChartCard({ title, subtitle, tag, bodyClass = '', children }) {
+ return (
+  <div className="chart-card">
+   <div className="chart-card-head">
+    <div>
+     <h3>{title}</h3>
+     <p>{subtitle}</p>
+    </div>
+    {tag && <span className="obs-chart-tag">{tag}</span>}
+   </div>
+   <div className={`chart-body ${bodyClass}`}>{children}</div>
+  </div>
+ );
+}
+
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
