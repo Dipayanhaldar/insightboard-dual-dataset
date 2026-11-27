@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: 'Synchronized version to build & publish (e.g., 3.0.0)'
+        description: 'Synchronized version to build & publish (e.g., 3.0.1)'
         required: false
-        default: '3.0.0'
+        default: '3.0.1'
       submit_to_microsoft_store:
         description: 'Submit package update to Microsoft Partner Center'
         required: false
@@ -26,13 +26,13 @@ concurrency:
 
 env:
   APP_NAME: "InsightBoard VDB"
-  DEFAULT_VERSION: "3.0.0"
+  DEFAULT_VERSION: "3.0.1"
   PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL || 'https://insightboard.me' }}
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
   validate-and-build-web:
-    name: 1. Validate & Build Web Bundle (v3.0.0)
+    name: 1. Validate & Build Web Bundle (v3.0.1)
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}

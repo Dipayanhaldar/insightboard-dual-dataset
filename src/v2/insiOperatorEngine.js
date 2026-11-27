@@ -27,9 +27,9 @@ export const VALID_CONNECTOR_MODES = Object.freeze([
   'awaiting_data'
 ]);
 
-// Phonetic variations of "Hey, INSI" / "Hey I N S I" / "Hey Insee" / "Wake up Insee" / "Hey NCI" produced by browser Speech-to-Text engines
+// Phonetic variations of "Hey Inci" / "Hey, INSI" / "Hey I N S I" / "Hey In C I" / "Wake up Inci" / "Hey NCI" produced by browser Speech-to-Text engines
 const WAKE_TOKEN_PATTERN =
-  '(?:insi\\.ai|insi|incy|insee|eensee|insy|insa|in-see|in\\s+see|in\\s+sea|in\\s+si|in\\s+c|i\\s+n\\s+s\\s+i|i\\.n\\.s\\.i\\.?|and\\s+see|and\\s+c|nci|n\\.c\\.i\\.|n\\s+c\\s+i|nsi|n\\s+s\\s+i|mci|m\\s+c\\s+i|nc|n\\.c\\.|n\\s+c|inc|i\\s+n\\s+c|ins|i\\s+n\\s+s|nse|n\\s+s\\s+e|nsc|n\\s+s\\s+c|ic|i\\s+c|ncc|nic|npc|nfc|nyc|unsee|hennessy|tennessee|aisi|emc|mvc|imc|ims|mc|m\\s+c|ec|e\\s+c|ac|a\\s+c|pc|vc|easy|izzy|issy|ancy|ansi|ency|enci|nancy|macy|messi|mercy|agency|fancy|infy|indy|envy|hainsi|hensy|heinsi|heynsi|ensi|moxi|moxy|moxie|insight\\s*bot|insight|inside|in\\s+sight|in\\s+side|i\\s+see|let\'?s\\s+see|dove|pigeon|bird|bot|robot|assistant)';
+  '(?:insi\\.ai|insi|inci|incy|insee|eensee|insy|insa|in-see|in\\s+see|in\\s+sea|in\\s+si|in\\s+c\\s+i|in\\s+c|i\\s+n\\s+s\\s+i|i\\.n\\.s\\.i\\.?|and\\s+see|and\\s+c|nci|n\\.c\\.i\\.|n\\s+c\\s+i|nsi|n\\s+s\\s+i|mci|m\\s+c\\s+i|nc|n\\.c\\.|n\\s+c|inc|i\\s+n\\s+c|ins|i\\s+n\\s+s|nse|n\\s+s\\s+e|nsc|n\\s+s\\s+c|ic|i\\s+c|ncc|nic|npc|nfc|nyc|unsee|hennessy|tennessee|aisi|emc|mvc|imc|ims|mc|m\\s+c|ec|e\\s+c|ac|a\\s+c|pc|vc|easy|izzy|issy|ancy|ansi|ency|enci|nancy|macy|messi|mercy|agency|fancy|infy|indy|envy|hainsi|hensy|heinsi|heynsi|ensi|moxi|moxy|moxie|insight\\s*bot|insight|inside|in\\s+sight|in\\s+side|i\\s+see|let\'?s\\s+see|dove|pigeon|bird|bot|robot|assistant)';
 
 const WAKE_VERB_PATTERN = '(?:hey|hi|hello|ok|okay|yo|listen|wake\\s+up|wake|fly)';
 
@@ -49,19 +49,24 @@ const DIRECT_VOICE_INTENT_REGEX =
 const BARE_GREETING_REGEX =
   /^\s*(?:hey|hi|hello|hey\s+there|hi\s+there|hello\s+there|hey\s+in|hey\s+see|hey\s+c|hey\s+n|ok|okay|wake\s+up|wake\s+up\s+\w+|hey\s+\w+|are\s+you\s+there|are\s+you\s+listening|can\s+you\s+hear\s+me|can\s+you\s+do\s+something|test|testing|hello\s+\w+)\s*[.!?]*$/i;
 
-const HEY_PREFIX_COMMAND_REGEX = /^\s*(?:hey|hi|hello|ok|okay|wake\s+up|listen)(?:\s+(?:bro|bot|robot|assistant|bird|dove|pigeon|moxi|insi))?[\s,:.\-!?]+(.{3,})$/i;
+const HEY_PREFIX_COMMAND_REGEX = /^\s*(?:hey|hi|hello|ok|okay|wake\s+up|listen)(?:\s+(?:bro|bot|robot|assistant|bird|dove|pigeon|moxi|insi|inci))?[\s,:.\-!?]+(.{3,})$/i;
 
 /**
  * Normalizes raw browser SpeechRecognition transcripts so spaced letters and phonetic variants
- * like "Hey, I N S I", "Hey I.N.S.I.", "Hey Insee", "Wake up Insee", "Hey N C I", "Project Desire" normalize cleanly.
+ * like "Hey Inci", "Hey I N S I", "Hey In C I", "Wake up In C I", "Hey in-see", "Hey NCI", "Project Desire" normalize cleanly.
  */
 export function normalizeSpeechTranscript(rawInput = '') {
   return String(rawInput || '')
-    .replace(/\bI[\s.\-_]*N[\s.\-_]*S[\s.\-_]*I\b/gi, 'INSI')
+    .replace(/\bI[\s.\-_]*N[\s.\-_]*S[\s.\-_]*I\b/gi, 'Inci')
+    .replace(/\bIn[\s.\-_]*C[\s.\-_]*I\b/gi, 'Inci')
     .replace(/\bN[\s.\-_]*C[\s.\-_]*I\b/gi, 'NCI')
     .replace(/\bN[\s.\-_]*S[\s.\-_]*I\b/gi, 'NSI')
-    .replace(/\b(?:in[\s\-_]*see|in[\s\-_]*sea|eensee|insee|incy|insy|moxi|moxy|moxie)\b/gi, 'INSI')
+    .replace(/\b(?:in[\s\-_]*see|in[\s\-_]*sea|eensee|insee|incy|inci|insy|insi|moxi|moxy|moxie)\b/gi, 'Inci')
     .replace(/\bproject\s+(?:desire|design|doss|dosier|folder)\b/gi, 'Project Dossier')
+    .replace(/^\s*hey[\s,]*inci\b[\s,]*(.+)$/i, 'Hey Inci, $1')
+    .replace(/^\s*hey[\s,]*inci\s*$/i, 'Hey Inci')
+    .replace(/^\s*wake\s+up[\s,]*inci\b[\s,]*(.+)$/i, 'Wake up Inci, $1')
+    .replace(/^\s*wake\s+up[\s,]*inci\s*$/i, 'Wake up Inci')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -192,11 +197,11 @@ export function detectWakeWordAndCommand(rawInput = '') {
       wakeWordDetected: true,
       matchedWakePhrase: prefixMatch[0].trim().replace(/[,:.\-!?]+$/, ''),
       cleanCommand: stripped || 'Give me an executive overview of the active dataset',
-      normalizedTranscript: `Hey, INSI${stripped ? ', ' + stripped : ''}`
+      normalizedTranscript: `Hey Inci${stripped ? ', ' + stripped : ''}`
     };
   }
 
-  // Also check inline wake word e.g. "please hey, INSI show revenue" or "wake up Insee"
+  // Also check inline wake word e.g. "please hey Inci show revenue" or "wake up Inci"
   const inlineMatch = original.match(INLINE_WAKE_REGEX);
   if (inlineMatch) {
     const stripped = original
@@ -208,29 +213,29 @@ export function detectWakeWordAndCommand(rawInput = '') {
       wakeWordDetected: true,
       matchedWakePhrase: inlineMatch[0].trim().replace(/[,:.\-!?]+$/, ''),
       cleanCommand: stripped || 'Give me an executive overview of the active dataset',
-      normalizedTranscript: `Hey, INSI${stripped ? ', ' + stripped : ''}`
+      normalizedTranscript: `Hey Inci${stripped ? ', ' + stripped : ''}`
     };
   }
 
-  // If user said "Hey <command>" or "Wake up <command>" and STT dropped or mangled "INSI"
+  // If user said "Hey <command>" or "Wake up <command>" and STT dropped or mangled "Inci"
   const heyPrefixMatch = original.match(HEY_PREFIX_COMMAND_REGEX);
   if (heyPrefixMatch && DIRECT_VOICE_INTENT_REGEX.test(heyPrefixMatch[1])) {
     const stripped = heyPrefixMatch[1].trim();
     return {
       wakeWordDetected: true,
-      matchedWakePhrase: 'Hey, INSI',
+      matchedWakePhrase: 'Hey Inci',
       cleanCommand: stripped,
-      normalizedTranscript: `Hey, INSI, ${stripped}`
+      normalizedTranscript: `Hey Inci, ${stripped}`
     };
   }
 
-  // If browser STT clipped "INSI" and heard bare "Hey" / "Wake up" / "Wake up [word]" / "Are you listening"
+  // If browser STT clipped "Inci" and heard bare "Hey" / "Wake up" / "Wake up [word]" / "Are you listening"
   if (BARE_GREETING_REGEX.test(original)) {
     return {
       wakeWordDetected: true,
       matchedWakePhrase: original,
       cleanCommand: 'Give me an executive overview of the active dataset',
-      normalizedTranscript: 'Hey, INSI'
+      normalizedTranscript: 'Hey Inci'
     };
   }
 
@@ -238,9 +243,9 @@ export function detectWakeWordAndCommand(rawInput = '') {
   if (DIRECT_VOICE_INTENT_REGEX.test(original)) {
     return {
       wakeWordDetected: true,
-      matchedWakePhrase: 'Hey, INSI (Direct Voice Intent)',
+      matchedWakePhrase: 'Hey Inci (Direct Voice Intent)',
       cleanCommand: original,
-      normalizedTranscript: `Hey, INSI, ${original}`
+      normalizedTranscript: `Hey Inci, ${original}`
     };
   }
 

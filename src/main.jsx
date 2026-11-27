@@ -22,7 +22,7 @@ import InsiPetBot from './v2/InsiPetBot.jsx';
 import { playButtonClick, recordRealQuotaUsage } from './v2/uiSound.js';
 import { insi } from './v2/insiController.js';
 
-const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.0.0';
+const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.0.1';
 const COLORS = ['#28754E','#C44C3C','#CA9839','#7FA65C','#3B8A61','#D46E5A','#A67C2E','#566858'];
 const nice = key => String(key).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const isLinkField = key => /(^|[_\s-])(url|link|href|hyperlink)([_\s-]|$)/i.test(String(key).trim());
@@ -199,11 +199,47 @@ function App(){
  },[pushActivity]);
 
  const logoTitle=preset==='mall'?'Shopping Mall & Retail Portfolio':preset==='metro'?'Hyderabad Metro Rail':`Imported Data · ${datasetName}`;
+ const [customLogo,setCustomLogo]=useState(()=>{try{return localStorage.getItem('insightboard-custom-logo')||'';}catch{return '';}});
  const [audioStatus,setAudioStatus]=useState('');
+ const [audioPlaying,setAudioPlaying]=useState(false);
  const audioRef=useRef(null);
 
+ function handleLogoUpload(e){
+  const file=e.target.files?.[0];
+  if(!file)return;
+  if(!file.type.startsWith('image/')){setNotice('Please select an image file (PNG, JPG, WEBP, SVG) for the dataset logo.');return;}
+  const reader=new FileReader();
+  reader.onload=()=>{
+   const dataUrl=String(reader.result||'');
+   setCustomLogo(dataUrl);
+   try{localStorage.setItem('insightboard-custom-logo',dataUrl);}catch{}
+   setNotice(`Custom dataset logo "${file.name}" applied and ready for PDF exports.`);
+   pushActivity('Dataset logo updated', file.name, 'ochre');
+  };
+  reader.readAsDataURL(file);
+  e.target.value='';
+ }
+
+ function clearCustomLogo(){
+  playButtonClick();
+  setCustomLogo('');
+  try{localStorage.removeItem('insightboard-custom-logo');}catch{}
+  setNotice('Restored default dataset emblem.');
+ }
+
+ const stopMetroAnnouncement = useCallback(() => {
+  if (audioRef.current) {
+   try {
+    audioRef.current.pause();
+    audioRef.current.currentTime = 0;
+   } catch {}
+  }
+  setAudioPlaying(false);
+  setAudioStatus('Station announcement stopped.');
+ }, []);
+
  // Authentic Hyderabad Metro MP3 Announcement:
- // Always plays the original hyderabad-metro-announcement.mp3 recording when switching to the Hyderabad Metro dataset.
+ // Uses Vite-bundled metroAnnouncementUrl first (with /assets fallback) so audio works reliably across web, Render, Vercel, and APK builds.
  const playMetroAnnouncement = useCallback(async () => {
   if (audioRef.current) {
    try {
@@ -212,37 +248,55 @@ function App(){
    } catch {}
   }
 
-  const primarySrc = '/assets/hyderabad-metro-announcement.mp3';
-  const fallbackSrc = metroAnnouncementUrl || primarySrc;
+  const primarySrc = metroAnnouncementUrl || '/assets/hyderabad-metro-announcement.mp3';
+  const fallbackSrc = '/assets/hyderabad-metro-announcement.mp3';
   const audio = new Audio(primarySrc);
   audio.preload = 'auto';
   audio.loop = false;
   audio.volume = 1.0;
   audioRef.current = audio;
 
-  audio.onended = () => setAudioStatus('Announcement finished.');
+  audio.onplay = () => {
+   setAudioPlaying(true);
+   setAudioStatus('Hyderabad Metro station announcement is playing.');
+  };
+  audio.onpause = () => {
+   setAudioPlaying(false);
+  };
+  audio.onended = () => {
+   setAudioPlaying(false);
+   setAudioStatus('Station announcement finished.');
+  };
   audio.onerror = () => {
    if (audio.src && !audio.src.endsWith(fallbackSrc) && fallbackSrc !== primarySrc) {
     audio.src = fallbackSrc;
     audio.play().catch(() => {});
+   } else {
+    setAudioPlaying(false);
+    setAudioStatus('Use the inline player below to play the station announcement.');
    }
   };
 
-  setAudioStatus('Starting announcement…');
+  setAudioStatus('Starting Hyderabad Metro station announcement…');
   insi.audioSync();
 
   try {
    await audio.play();
-   setAudioStatus('Announcement is playing.');
+   setAudioPlaying(true);
+   setAudioStatus('Hyderabad Metro station announcement is playing.');
   } catch {
    // If triggered before a gesture (e.g., via voice or external hook), play the real MP3 on the very next interaction
-   setAudioStatus('Announcement ready.');
+   setAudioPlaying(false);
+   setAudioStatus('Announcement ready — click Replay Station Announcement or press Play below.');
    const resumeOnNextGesture = () => {
     window.removeEventListener('pointerdown', resumeOnNextGesture);
     window.removeEventListener('keydown', resumeOnNextGesture);
     window.removeEventListener('touchstart', resumeOnNextGesture);
     if (audioRef.current === audio) {
-     audio.play().then(() => setAudioStatus('Announcement is playing.')).catch(() => {});
+     audio.play().then(() => {
+      setAudioPlaying(true);
+      setAudioStatus('Hyderabad Metro station announcement is playing.');
+     }).catch(() => {});
     }
    };
    window.addEventListener('pointerdown', resumeOnNextGesture, { once: true, passive: true });
@@ -260,13 +314,15 @@ function App(){
   setBusy(true);
   try{
    if(value==='mall'){
-    if(audioRef.current){audioRef.current.pause();setAudioStatus('');}
+    if(audioRef.current){audioRef.current.pause();audioRef.current.currentTime=0;}
+    setAudioPlaying(false);setAudioStatus('');
     setDataset(shoppingMallDataset,'Shopping Mall & Retail Sales — Flagship Portfolio','mall');
    }else if(value==='metro'){
     setDataset(hyderabadDataset,'Hyderabad Metro station reference','metro');
     void playMetroAnnouncement();
    }else if(value==='custom'&&customDataset.rows){
-    if(audioRef.current){audioRef.current.pause();setAudioStatus('');}
+    if(audioRef.current){audioRef.current.pause();audioRef.current.currentTime=0;}
+    setAudioPlaying(false);setAudioStatus('');
     setDataset(customDataset.rows,customDataset.name||'Imported Dataset','custom');
    }
   }catch(err){
@@ -460,7 +516,7 @@ function App(){
  async function importFile(e){const file=e.target.files?.[0];if(!file)return;playButtonClick();setExportMenuOpen(false);if(audioRef.current){audioRef.current.pause();setAudioStatus('');}try{const text=await file.text();const raw=file.name.toLowerCase().endsWith('.csv')?parseCSV(text):JSON.parse(text);insi.scanSecurity({text,rows:Array.isArray(raw)?raw:[],filename:file.name});setDataset(raw,file.name,'custom');}catch(err){setNotice(`Import failed: ${err.message}`);insi.react('error');}e.target.value='';}
  function exportCSV(){playButtonClick();setExportMenuOpen(false);const cols=fields;const text=[cols.map(csvCell).join(','),...filtered.map(r=>cols.map(k=>csvCell(r[k])).join(','))].join('\r\n');downloadBlob(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8;'}),'insightboard-vdb-filtered-data.csv');setNotice(`Exported ${filtered.length} filtered records to CSV.`);pushActivity('CSV report exported', `${filtered.length.toLocaleString()} filtered records`, 'coral');}
  function exportExcel(){playButtonClick();setExportMenuOpen(false);const clean=filtered.map(r=>Object.fromEntries(fields.map(k=>[nice(k),r[k]===undefined||r[k]===null?'':typeof r[k]==='object'?JSON.stringify(r[k]):r[k]])));const ws=XLSX.utils.json_to_sheet(clean);ws['!cols']=fields.map(k=>({wch:Math.min(32,Math.max(12,nice(k).length+3))}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Filtered Data');const meta=XLSX.utils.aoa_to_sheet([['InsightBoard VDB (Visual Dashboard) Export'],['Version',`v${APP_VERSION}`],['Dataset',datasetName],['Records',filtered.length],['Generated',new Date().toLocaleString()],['Note','Contains the currently filtered records.']]);XLSX.utils.book_append_sheet(wb,meta,'Report Info');XLSX.writeFile(wb,'insightboard-vdb-filtered-data.xlsx');setNotice(`Exported ${filtered.length} filtered records to Excel.`);pushActivity('Excel workbook exported', `${filtered.length.toLocaleString()} filtered records`, 'coral');}
- async function exportPDF(){playButtonClick();setExportMenuOpen(false);try{setBusy(true);if(activeTab!=='overview'&&activeTab!=='all'){setActiveTab('overview');}setNotice('Preparing report and rendering the six visible charts…');await document.fonts?.ready;await new Promise(resolve=>setTimeout(resolve,700));const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const width=doc.internal.pageSize.getWidth();doc.setFontSize(18);doc.setTextColor(35,61,46);doc.text(`InsightBoard VDB v${APP_VERSION} — Visual Data Report`,14,14);try{const logoPath=preset==='metro'?'/assets/hyderabad-metro-logo.webp':null;if(logoPath){const response=await fetch(logoPath);if(response.ok){const blob=await response.blob();const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});doc.addImage(dataUrl,'WEBP',width-39,6,24,15);}}}catch(e){console.warn('Preset logo could not be embedded in PDF',e);}doc.setFontSize(9);doc.setTextColor(86,104,88);doc.text(`Dataset: ${datasetName} | Records: ${filtered.length} | Generated: ${new Date().toLocaleString()}`,14,21);doc.text(`Active filters: ${Object.entries(filters).filter(([,v])=>v).map(([k,v])=>`${nice(k)}=${v}`).join(' · ')||'None'}${search.trim()?` | Search: ${search.trim()}`:''}`,14,27,{maxWidth:width-28});const cards=[...document.querySelectorAll('.charts-grid .chart-card')];if(cards.length){let count=0;for(const card of cards){if(count%2===0){if(count>0)doc.addPage();doc.setFontSize(10);doc.setTextColor(35,61,46);doc.text(`Dashboard charts (${count+1}–${Math.min(count+2,cards.length)} of ${cards.length})`,14,35);}const canvas=await html2canvas(card,{scale:2,backgroundColor:'#FAF8EE',useCORS:true,logging:false,allowTaint:false,windowWidth:Math.max(card.scrollWidth,card.clientWidth),windowHeight:Math.max(card.scrollHeight,card.clientHeight)});const img=canvas.toDataURL('image/png');const margin=14,gap=6,cardW=(width-margin*2-gap)/2,cardH=78,x=margin+(count%2)*(cardW+gap),y=40;doc.addImage(img,'PNG',x,y,cardW,cardH,undefined,'FAST');count++;}if(cards.length!==6){setNotice(`Note: the current view rendered ${cards.length} chart panels. The PDF will include all panels currently shown.`);}}else{doc.setFontSize(11);doc.text('No charts are currently visible. Clear filters or import records to generate charts.',14,42);}doc.addPage();doc.setFontSize(16);doc.setTextColor(35,61,46);doc.text('Filtered Data Table',14,15);doc.setFontSize(9);doc.text(`Showing ${filtered.length} records; PDF table includes up to 1,000 rows and first 12 fields. Use Excel export for the complete filtered dataset.`,14,21);autoTable(doc,{startY:26,head:[fields.slice(0,12).map(nice)],body:filtered.slice(0,1000).map(r=>fields.slice(0,12).map(k=>typeof r[k]==='object'?JSON.stringify(r[k]):String(r[k]??''))),styles:{fontSize:6,cellPadding:1.5,overflow:'linebreak'},headStyles:{fillColor:[40,117,78]},margin:{left:10,right:10}});doc.save('insightboard-vdb-visual-report.pdf');setNotice(`PDF exported with ${cards.length} chart panels and up to ${Math.min(filtered.length,1000)} data rows.`);pushActivity('PDF report exported', `${cards.length} charts · ${filtered.length.toLocaleString()} rows`, 'coral');}catch(err){console.error(err);setNotice(`PDF export failed: ${err.message}. Please retry or use Excel export.`);}finally{setBusy(false);}}
+ async function exportPDF(){playButtonClick();setExportMenuOpen(false);try{setBusy(true);if(activeTab!=='overview'&&activeTab!=='all'){setActiveTab('overview');}setNotice('Preparing report and rendering the six visible charts…');await document.fonts?.ready;await new Promise(resolve=>setTimeout(resolve,700));const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const width=doc.internal.pageSize.getWidth();doc.setFontSize(18);doc.setTextColor(35,61,46);doc.text(`InsightBoard VDB v${APP_VERSION} — Visual Data Report`,14,14);try{if(customLogo){const fmt=customLogo.includes('image/jpeg')||customLogo.includes('image/jpg')?'JPEG':customLogo.includes('image/webp')?'WEBP':'PNG';doc.addImage(customLogo,fmt,width-39,6,24,15);}else{const logoPath=preset==='metro'?'/assets/hyderabad-metro-logo.webp':null;if(logoPath){const response=await fetch(logoPath);if(response.ok){const blob=await response.blob();const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});doc.addImage(dataUrl,'WEBP',width-39,6,24,15);}}}}catch(e){console.warn('Preset logo could not be embedded in PDF',e);}doc.setFontSize(9);doc.setTextColor(86,104,88);doc.text(`Dataset: ${datasetName} | Records: ${filtered.length} | Generated: ${new Date().toLocaleString()}`,14,21);doc.text(`Active filters: ${Object.entries(filters).filter(([,v])=>v).map(([k,v])=>`${nice(k)}=${v}`).join(' · ')||'None'}${search.trim()?` | Search: ${search.trim()}`:''}`,14,27,{maxWidth:width-28});const cards=[...document.querySelectorAll('.charts-grid .chart-card')];if(cards.length){let count=0;for(const card of cards){if(count%2===0){if(count>0)doc.addPage();doc.setFontSize(10);doc.setTextColor(35,61,46);doc.text(`Dashboard charts (${count+1}–${Math.min(count+2,cards.length)} of ${cards.length})`,14,35);}const canvas=await html2canvas(card,{scale:2,backgroundColor:'#FAF8EE',useCORS:true,logging:false,allowTaint:false,windowWidth:Math.max(card.scrollWidth,card.clientWidth),windowHeight:Math.max(card.scrollHeight,card.clientHeight)});const img=canvas.toDataURL('image/png');const margin=14,gap=6,cardW=(width-margin*2-gap)/2,cardH=78,x=margin+(count%2)*(cardW+gap),y=40;doc.addImage(img,'PNG',x,y,cardW,cardH,undefined,'FAST');count++;}if(cards.length!==6){setNotice(`Note: the current view rendered ${cards.length} chart panels. The PDF will include all panels currently shown.`);}}else{doc.setFontSize(11);doc.text('No charts are currently visible. Clear filters or import records to generate charts.',14,42);}doc.addPage();doc.setFontSize(16);doc.setTextColor(35,61,46);doc.text('Filtered Data Table',14,15);doc.setFontSize(9);doc.text(`Showing ${filtered.length} records; PDF table includes up to 1,000 rows and first 12 fields. Use Excel export for the complete filtered dataset.`,14,21);autoTable(doc,{startY:26,head:[fields.slice(0,12).map(nice)],body:filtered.slice(0,1000).map(r=>fields.slice(0,12).map(k=>typeof r[k]==='object'?JSON.stringify(r[k]):String(r[k]??''))),styles:{fontSize:6,cellPadding:1.5,overflow:'linebreak'},headStyles:{fillColor:[40,117,78]},margin:{left:10,right:10}});doc.save('insightboard-vdb-visual-report.pdf');setNotice(`PDF exported with ${cards.length} chart panels and up to ${Math.min(filtered.length,1000)} data rows.`);pushActivity('PDF report exported', `${cards.length} charts · ${filtered.length.toLocaleString()} rows`, 'coral');}catch(err){console.error(err);setNotice(`PDF export failed: ${err.message}. Please retry or use Excel export.`);}finally{setBusy(false);}}
  exportHandlersRef.current = { exportPDF, exportExcel, exportCSV };
 
  const v2Analytics=useMemo(()=>({
@@ -603,10 +659,10 @@ function App(){
 
  const primaryNavItems = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
-  { id: 'connector', label: 'Datasets', icon: Database, testId: 'tab-universal-connector' },
-  { id: 'intelligence', label: 'Explore', icon: Compass },
-  { id: 'studio', label: 'AI insights', icon: Sparkles },
-  { id: 'compare', label: 'Reports', icon: FileText }
+  { id: 'connector', label: 'Datasets & INSI', icon: Database, testId: 'tab-universal-connector' },
+  { id: 'intelligence', label: 'Explore & Retail', icon: Compass },
+  { id: 'studio', label: 'AI & Voice Studio', icon: Sparkles },
+  { id: 'compare', label: 'Compare & Reports', icon: GitCompareArrows }
  ];
 
  const chartProps={margin:{top:8,right:12,left:0,bottom:4}};
@@ -675,8 +731,8 @@ function App(){
      className={`obs-nav-btn workspace-tab-btn ${activeTab === 'quotas' ? 'active' : ''}`}
      onClick={() => handleSwitchTab('quotas')}
     >
-     <Settings size={16}/>
-     <span>Settings</span>
+     <Gauge size={16}/>
+     <span>Usage &amp; Quotas</span>
     </button>
     <button
      type="button"
@@ -684,7 +740,7 @@ function App(){
      onClick={() => handleSwitchTab('help')}
     >
      <HelpCircle size={16}/>
-     <span>Help &amp; support</span>
+     <span>Help &amp; Dossier</span>
     </button>
     <button
      type="button"
@@ -698,11 +754,20 @@ function App(){
 
    <div className="obs-sidebar-spacer"/>
 
+   {/* Preserved Legacy Live Data Status Card */}
+   <div className="obs-data-status" aria-label="Active dataset status">
+    <span className="obs-status-dot" aria-hidden="true"/>
+    <div className="obs-data-status-copy">
+     <b>{logoTitle}</b>
+     <small>{filtered.length.toLocaleString()} / {rows.length.toLocaleString()} rows · {fields.length} fields</small>
+    </div>
+   </div>
+
    <div className="obs-workspace-card">
     <span className="obs-avatar" aria-hidden="true">DH</span>
     <div className="obs-workspace-card-copy">
      <strong>Dipayan&apos;s workspace</strong>
-     <small>INSIGHTBOARD · v{APP_VERSION}</small>
+     <small>INSIGHTBOARD VDB · v{APP_VERSION}</small>
     </div>
    </div>
   </aside>
@@ -761,7 +826,7 @@ function App(){
     <div className="obs-meta-bar">
      <div className="obs-meta-date">{formattedHeaderDate} &nbsp;/&nbsp; {activeTabMetaLabel}</div>
      <div className="obs-meta-right">
-      <span className="obs-live-tag">LIVE WORKSPACE</span>
+      <span className="obs-live-tag">MADE IN INDIA · v{APP_VERSION}</span>
       <button
        type="button"
        className="obs-icon-pill-btn"
@@ -910,26 +975,105 @@ function App(){
      </div>
     </section>
 
-    {/* Hyderabad Metro Authentic Station Announcement Strip (Preserved) */}
-    {preset === 'metro' && (
-     <section className="obs-metro-strip" aria-label="Hyderabad Metro station announcement">
-      <div className="obs-metro-brand">
-       <img src="/assets/hyderabad-metro-logo.webp" alt="Hyderabad Metro logo"/>
-       <div>
-        <strong>Hyderabad Metro Rail</strong>
-        <small>{audioStatus || 'Station reference dataset · authentic station announcement ready'}</small>
+    {/* Preserved Legacy Dataset Identity, Custom Logo Upload & Authentic Hyderabad Metro Station Announcement Bar */}
+    <section className="obs-dataset-identity-bar" aria-label="Dataset identity and station announcement controls">
+     <div className="obs-dataset-brand-left">
+      {customLogo ? (
+       <img className="obs-dataset-logo-img" src={customLogo} alt={`${logoTitle} custom logo`} />
+      ) : preset === 'metro' ? (
+       <img className="obs-dataset-logo-img" src="/assets/hyderabad-metro-logo.webp" alt="Hyderabad Metro logo" />
+      ) : (
+       <div className={`obs-dataset-emblem ${preset === 'mall' ? 'mall' : 'custom'}`} aria-hidden="true">
+        {preset === 'mall' ? <Building2 size={20}/> : <Database size={20}/>}
+       </div>
+      )}
+      <div className="obs-dataset-identity-copy">
+       <div className="obs-dataset-title-row">
+        <strong>{logoTitle}</strong>
+        <span className="obs-dataset-schema-pill">{rows.length.toLocaleString()} records · {fields.length} fields · Schema auto-detected</span>
+       </div>
+       <div className="obs-dataset-sub-actions">
+        <label className="obs-inline-link-action">
+         <Upload size={12}/>
+         <span>{customLogo ? 'Change custom logo' : 'Upload custom logo'}</span>
+         <input type="file" accept="image/*" onChange={handleLogoUpload} />
+        </label>
+        {customLogo && (
+         <button type="button" className="obs-inline-link-action" onClick={clearCustomLogo}>
+          <RotateCcw size={12}/>
+          <span>Reset logo</span>
+         </button>
+        )}
+        <span className="obs-inline-divider" aria-hidden="true">·</span>
+        <button
+         type="button"
+         className={`obs-preset-pill ${preset === 'mall' ? 'active' : ''}`}
+         onClick={() => void switchPreset('mall')}
+         disabled={busy}
+        >
+         Shopping Mall &amp; Retail
+        </button>
+        <button
+         type="button"
+         className={`obs-preset-pill ${preset === 'metro' ? 'active' : ''}`}
+         onClick={() => void switchPreset('metro')}
+         disabled={busy}
+        >
+         <Volume2 size={12}/>
+         <span>Hyderabad Metro + Station Announcement</span>
+        </button>
        </div>
       </div>
-      <button
-       type="button"
-       className="obs-btn-secondary"
-       onClick={() => void playMetroAnnouncement({ forceReplay: true })}
-      >
-       <Volume2 size={15}/>
-       <span>Replay Station Announcement</span>
-      </button>
-     </section>
-    )}
+     </div>
+
+     <div className="obs-dataset-brand-right">
+      {preset === 'metro' ? (
+       <div className="obs-metro-audio-box" data-testid="hyderabad-metro-announcement-bar">
+        <div className="obs-metro-audio-controls">
+         <button
+          type="button"
+          className="obs-btn-primary"
+          style={{ minHeight: 36, padding: '6px 13px', fontSize: 12 }}
+          onClick={() => void playMetroAnnouncement({ forceReplay: true })}
+         >
+          <Volume2 size={14}/>
+          <span>{audioPlaying ? 'Replay Station Announcement' : 'Play Station Announcement'}</span>
+         </button>
+         {audioPlaying && (
+          <button
+           type="button"
+           className="obs-btn-secondary"
+           onClick={stopMetroAnnouncement}
+          >
+           <X size={13}/>
+           <span>Stop</span>
+          </button>
+         )}
+        </div>
+        <audio
+         className="obs-metro-audio-player"
+         controls
+         preload="metadata"
+         src={metroAnnouncementUrl || '/assets/hyderabad-metro-announcement.mp3'}
+         aria-label="Hyderabad Metro Station Announcement Audio Player"
+        />
+        {audioStatus && <small className="obs-metro-status-text">{audioStatus}</small>}
+       </div>
+      ) : (
+       <div className="obs-quick-export-strip" aria-label="Quick dataset export actions">
+        <button type="button" className="obs-btn-secondary" onClick={exportPDF} disabled={busy}>
+         <FileText size={13}/><span>PDF (6 Charts)</span>
+        </button>
+        <button type="button" className="obs-btn-secondary" onClick={exportExcel}>
+         <FileSpreadsheet size={13}/><span>Excel</span>
+        </button>
+        <button type="button" className="obs-btn-secondary" onClick={exportCSV}>
+         <Download size={13}/><span>CSV</span>
+        </button>
+       </div>
+      )}
+     </div>
+    </section>
 
     {/* Calendar Drawer (Preserved) */}
     {calendarDrawerOpen && (
@@ -1036,7 +1180,7 @@ function App(){
            }
           }
          }}
-         placeholder={`Search ${fields.slice(0, 3).map(nice).join(', ') || 'records'} or run Hey INSI…`}
+         placeholder={`Search ${fields.slice(0, 3).map(nice).join(', ') || 'records'} or run Hey Inci…`}
          aria-label="Search dataset records or run INSI command"
         />
        </div>
@@ -1195,12 +1339,12 @@ function App(){
        </div>
       </div>
       <div className="obs-panel-card">
-       <h3>Hands-free &ldquo;Hey, INSI&rdquo; Voice Assistant</h3>
-       <p>Say &ldquo;Hey, INSI&rdquo; anytime to summon the INSI Dove assistant, or type commands in the Refine View search bar and press Enter.</p>
+       <h3>Hands-free &ldquo;Hey Inci&rdquo; Voice Assistant</h3>
+       <p>Say &ldquo;Hey Inci&rdquo; anytime to summon the INSI Dove assistant, or type commands in the Refine View search bar and press Enter.</p>
        <ul style={{ margin: '4px 0 0', paddingLeft: 18, fontSize: 12.5, color: 'var(--obs-muted)', lineHeight: 1.7 }}>
-        <li>&ldquo;Hey INSI, switch to Hyderabad Metro&rdquo; or &ldquo;play metro sound&rdquo;</li>
-        <li>&ldquo;Hey INSI, download PDF&rdquo;, &ldquo;download Excel&rdquo;, or &ldquo;download CSV&rdquo;</li>
-        <li>&ldquo;Hey INSI, generate summary&rdquo; or &ldquo;stand on Project Dossier&rdquo;</li>
+        <li>&ldquo;Hey Inci, switch to Hyderabad Metro&rdquo; or &ldquo;play metro station announcement&rdquo;</li>
+        <li>&ldquo;Hey Inci, download PDF&rdquo;, &ldquo;download Excel&rdquo;, or &ldquo;download CSV&rdquo;</li>
+        <li>&ldquo;Hey Inci, generate summary&rdquo; or &ldquo;stand on Project Dossier&rdquo;</li>
        </ul>
       </div>
      </section>
