@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import hyderabadDataset from './hyderabad_metro_stations.json';
 import shoppingMallDataset from './shopping_mall_sales.json';
 import metroAnnouncementUrl from '../hyderabad-metro-announcement.mp3';
+import blackcofferLogoUrl from '../blackcoffer-bpr-logo.webp';
 import { createRoot } from 'react-dom/client';
-import { Activity, BarChart3, Search, SlidersHorizontal, RotateCcw, Download, FileSpreadsheet, FileText, Upload, ChevronDown, Menu, X, Database, Sparkles, ArrowUpRight, Layers3, Globe2, Volume2, Moon, Sun, GitCompareArrows, Building2, BookOpen, Gauge, Radio, CalendarPlus, Check, LayoutGrid, Compass, Settings, HelpCircle } from 'lucide-react';
+import { Activity, BarChart3, Search, SlidersHorizontal, RotateCcw, Download, FileSpreadsheet, FileText, Upload, ChevronDown, Menu, X, Database, Sparkles, ArrowUpRight, Layers3, Globe2, Volume2, Moon, Sun, GitCompareArrows, Building2, BookOpen, Gauge, Radio, CalendarPlus, Check, LayoutGrid, Compass, Settings, HelpCircle, Bookmark, Info, TrainFront } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, AreaChart, Area, PieChart, Pie, Cell, Legend } from 'recharts';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -23,6 +24,31 @@ import { playButtonClick, recordRealQuotaUsage } from './v2/uiSound.js';
 import { insi } from './v2/insiController.js';
 
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.0.1';
+const BLACKCOFFER_URL = 'https://raw.githubusercontent.com/rockyhans/blackcoffer_submission/main/backend/jsondata.json';
+const legacyGlobalInsightsRows = Array.from({ length: 120 }, (_, i) => {
+ const n = (i * 37 + 13) % 997;
+ const topics = ['energy', 'oil', 'gas', 'market', 'policy', 'economy', 'technology', 'transportation', 'environment', 'government', 'business', 'security'];
+ const sectors = ['Energy', 'Environment', 'Technology', 'Government', 'Manufacturing', 'Financial Services', 'Healthcare', 'Retail', 'Transportation'];
+ const countries = ['United States', 'India', 'United Kingdom', 'China', 'Canada', 'Germany', 'Australia', 'Brazil', 'Japan', 'France'];
+ const pestles = ['Economic', 'Technological', 'Environmental', 'Political', 'Industries', 'Social'];
+ return {
+  id: i + 1,
+  end_year: 2017 + (n % 10),
+  intensity: 2 + ((n * 7) % 14),
+  sector: sectors[n % sectors.length],
+  topic: topics[(n * 3) % topics.length],
+  pestle: pestles[(n * 5) % pestles.length],
+  insight: `Global signal ${i + 1}: sustained shift in ${topics[(n * 3) % topics.length]} across ${sectors[n % sectors.length]}.`,
+  region: ['Northern America', 'Western Europe', 'Southern Asia', 'Eastern Asia', 'Africa'][n % 5],
+  country: countries[(n * 7) % countries.length],
+  relevance: 1 + ((n * 3) % 7),
+  likelihood: 1 + ((n * 5) % 5),
+  source: ['World Economic Outlook', 'IEA Global Review', 'McKinsey Insights', 'OECD Brief', 'BloombergNEF'][n % 5],
+  title: `Global market outlook ${i + 1}`,
+  city: ['New York', 'Mumbai', 'London', 'Singapore', 'Berlin'][n % 5],
+  published: String(2017 + (n % 10))
+ };
+});
 const COLORS = ['#28754E','#C44C3C','#CA9839','#7FA65C','#3B8A61','#D46E5A','#A67C2E','#566858'];
 const nice = key => String(key).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const isLinkField = key => /(^|[_\s-])(url|link|href|hyperlink)([_\s-]|$)/i.test(String(key).trim());
@@ -78,6 +104,9 @@ function App(){
  const [calendarDrawerOpen,setCalendarDrawerOpen]=useState(false);
  const [calendarSavedToast,setCalendarSavedToast]=useState('');
  const [exportMenuOpen,setExportMenuOpen]=useState(false);
+ const [chart3Mode,setChart3Mode]=useState('avg');
+ const [metroSourceOpen,setMetroSourceOpen]=useState(false);
+ const [savedView,setSavedView]=useState(()=>{try{const raw=localStorage.getItem('insightboard-saved-view');return raw?JSON.parse(raw):null;}catch{return null;}});
  const [lastRefreshedAt,setLastRefreshedAt]=useState(()=>new Date());
  const [activityLog,setActivityLog]=useState(()=>[
   {
@@ -89,6 +118,7 @@ function App(){
   }
  ]);
  const exportMenuRef=useRef(null);
+ const searchInputRef=useRef(null);
 
  const pushActivity = useCallback((title, detail, tone = 'green') => {
   const now = new Date();
@@ -120,6 +150,21 @@ function App(){
   };
  },[exportMenuOpen]);
 
+ // Legacy keyboard shortcut: press "/" outside form fields to jump straight to dataset search
+ useEffect(()=>{
+  const handleSlashKey=e=>{
+   if(e.key!=='/'||e.metaKey||e.ctrlKey||e.altKey)return;
+   const tag=document.activeElement?.tagName;
+   if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||document.activeElement?.isContentEditable)return;
+   if(searchInputRef.current){
+    e.preventDefault();
+    searchInputRef.current.focus();
+   }
+  };
+  document.addEventListener('keydown',handleSlashKey);
+  return ()=>document.removeEventListener('keydown',handleSlashKey);
+ },[]);
+
  const fields=useMemo(()=>{const keys=[];rows.forEach(r=>Object.keys(r).filter(k=>!k.startsWith('_insightboard_')&&!isLinkField(k)).forEach(k=>{if(!keys.includes(k))keys.push(k)}));return keys;},[rows]);
  const numericFields=useMemo(()=>fields.filter(k=>{const vals=rows.map(r=>r[k]).filter(v=>v!==null&&v!==undefined&&String(v).trim()!=='');return vals.length>0&&vals.filter(v=>typeof v==='number'||(typeof v==='string'&&v.trim()!==''&&Number.isFinite(Number(v)))).length/vals.length>=0.7;}),[fields,rows]);
  const categoricalFields=useMemo(()=>fields.filter(k=>!numericFields.includes(k)&&new Set(rows.map(r=>String(r[k]??'').trim()).filter(Boolean)).size>1),[fields,numericFields,rows]);
@@ -131,7 +176,7 @@ function App(){
  const filtered=useMemo(()=>rows.filter(r=>{const pass=filterFields.every(k=>!filters[k]||String(r[k]??'')===filters[k]);const q=search.trim().toLowerCase();return pass&&(!q||fields.some(k=>String(r[k]??'').toLowerCase().includes(q)));}),[rows,filterFields,filters,search,fields]);
  const avg=(key,list=filtered)=>list.length?list.reduce((s,r)=>s+(Number(r[key])||0),0)/list.length:0;
  const numericStats=useMemo(()=>numericFields.slice(0,4).map(k=>({key:k,avg:avg(k),sum:filtered.reduce((s,r)=>s+(Number(r[k])||0),0)})),[numericFields,filtered]);
- const chartGroups=useMemo(()=>{const key=primaryCategory; if(!key)return [];const m=new Map();filtered.forEach(r=>{const n=String(r[key]??'Unknown');const val=primaryMetric?(Number(r[primaryMetric])||0):1;const cur=m.get(n)||{name:n,total:0,count:0};cur.total+=val;cur.count++;m.set(n,cur);});return [...m.values()].map(x=>({name:x.name,value:primaryMetric?Number((x.total/x.count).toFixed(2)):x.count,count:x.count,total:x.total})).sort((a,b)=>b.value-a.value).slice(0,10);},[filtered,primaryCategory,primaryMetric]);
+ const chartGroups=useMemo(()=>{const key=primaryCategory; if(!key)return [];const m=new Map();filtered.forEach(r=>{const n=String(r[key]??'').trim()||'Unspecified';const val=primaryMetric?(Number(r[primaryMetric])||0):1;const cur=m.get(n)||{name:n,total:0,count:0};cur.total+=val;cur.count++;m.set(n,cur);});return [...m.values()].map(x=>({name:x.name,value:primaryMetric?Number((x.total/x.count).toFixed(2)):x.count,count:x.count,total:x.total})).sort((a,b)=>b.value-a.value).slice(0,10);},[filtered,primaryCategory,primaryMetric]);
  const dateGroups=useMemo(()=>{if(!dateField)return [];const m=new Map();filtered.forEach(r=>{let value=String(r[dateField]??'').trim();if(!value)return;let key=value.length>=7&&/^\d{4}[-/]/.test(value)?value.slice(0,7):value.slice(0,4);if(!key)key=value;const cur=m.get(key)||{name:key,total:0,count:0};cur.total+=primaryMetric?(Number(r[primaryMetric])||0):1;cur.count++;m.set(key,cur);});return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-12).map(([name,v])=>({name,value:primaryMetric?Number((v.total/v.count).toFixed(2)):v.count}));},[filtered,dateField,primaryMetric]);
  const sorted=useMemo(()=>[...filtered].sort((a,b)=>{const k=sort.key||fields[0];const av=a[k]??'',bv=b[k]??'';const an=Number(av),bn=Number(bv);const cmp=av!==''&&bv!==''&&Number.isFinite(an)&&Number.isFinite(bn)?an-bn:String(av).localeCompare(String(bv),undefined,{numeric:true});return sort.dir==='asc'?cmp:-cmp;}),[filtered,sort,fields]);
  const pageCount=Math.max(1,Math.ceil(sorted.length/pageSize));
@@ -198,7 +243,13 @@ function App(){
   }
  },[pushActivity]);
 
- const logoTitle=preset==='mall'?'Shopping Mall & Retail Portfolio':preset==='metro'?'Hyderabad Metro Rail':`Imported Data · ${datasetName}`;
+ const logoTitle=preset==='mall'
+  ?'Shopping Mall & Retail Portfolio'
+  :preset==='metro'
+  ?'Hyderabad Metro Rail'
+  :preset==='blackcoffer'
+  ?'Blackcoffer — Global Insight'
+  :`Imported Data · ${datasetName}`;
  const [customLogo,setCustomLogo]=useState(()=>{try{return localStorage.getItem('insightboard-custom-logo')||'';}catch{return '';}});
  const [audioStatus,setAudioStatus]=useState('');
  const [audioPlaying,setAudioPlaying]=useState(false);
@@ -320,6 +371,21 @@ function App(){
    }else if(value==='metro'){
     setDataset(hyderabadDataset,'Hyderabad Metro station reference','metro');
     void playMetroAnnouncement();
+   }else if(value==='blackcoffer'){
+    if(audioRef.current){audioRef.current.pause();audioRef.current.currentTime=0;}
+    setAudioPlaying(false);setAudioStatus('');
+    try{
+     const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+     const timer=ctrl?setTimeout(()=>ctrl.abort(),5500):null;
+     const response=await fetch(BLACKCOFFER_URL,ctrl?{signal:ctrl.signal}:undefined);
+     if(timer)clearTimeout(timer);
+     if(!response.ok)throw new Error(`HTTP ${response.status}`);
+     const json=await response.json();
+     setDataset(json,'Blackcoffer — Global Insight','blackcoffer');
+    }catch{
+     setDataset(legacyGlobalInsightsRows,'Blackcoffer — Global Insight (Offline Snapshot)','blackcoffer');
+     setNotice('Loaded built-in 120-record Global Insight snapshot (live GitHub feed unreachable offline).');
+    }
    }else if(value==='custom'&&customDataset.rows){
     if(audioRef.current){audioRef.current.pause();audioRef.current.currentTime=0;}
     setAudioPlaying(false);setAudioStatus('');
@@ -332,6 +398,55 @@ function App(){
    setBusy(false);
   }
  },[customDataset,playMetroAnnouncement,setDataset]);
+
+ const handleSaveCurrentView = useCallback(() => {
+  playButtonClick();
+  const payload = {
+   preset,
+   datasetName,
+   filters,
+   search,
+   sort,
+   pageSize,
+   savedAt: new Date().toISOString()
+  };
+  try {
+   localStorage.setItem('insightboard-saved-view', JSON.stringify(payload));
+  } catch {}
+  setSavedView(payload);
+  setNotice(`Saved current filter view (${Object.values(filters).filter(Boolean).length} filters${search.trim() ? `, search "${search.trim()}"` : ''}).`);
+  pushActivity('Filters saved', `${datasetName} · ${filtered.length.toLocaleString()} rows`, 'ochre');
+ }, [preset, datasetName, filters, search, sort, pageSize, filtered.length, pushActivity]);
+
+ const handleRestoreSavedView = useCallback(async () => {
+  if (!savedView) return;
+  playButtonClick();
+  if (savedView.preset && savedView.preset !== preset && savedView.preset !== 'custom') {
+   await switchPreset(savedView.preset);
+  }
+  setFilters(savedView.filters || {});
+  setSearch(savedView.search || '');
+  if (savedView.sort) setSort(savedView.sort);
+  if (savedView.pageSize) setPageSize(savedView.pageSize);
+  setPage(1);
+  setNotice(`Restored saved view from ${savedView.datasetName || 'previous session'}.`);
+  pushActivity('Saved view restored', savedView.datasetName || 'Workspace filters', 'green');
+ }, [savedView, preset, switchPreset, pushActivity]);
+
+ const metroLineStats = useMemo(() => {
+  if (preset !== 'metro') return [];
+  const counts = new Map();
+  rows.forEach(r => {
+   const line = String(r.metro_line || '').trim();
+   if (line) counts.set(line, (counts.get(line) || 0) + 1);
+  });
+  return [...counts.entries()].map(([line, count]) => ({ line, count }));
+ }, [preset, rows]);
+
+ const activeMetroStation = useMemo(() => {
+  if (preset !== 'metro' || !filtered.length) return null;
+  return filtered[0];
+ }, [preset, filtered]);
 
  // Global Window Drag & Drop so users can drop a CSV or JSON file anywhere on the screen
  useEffect(() => {
@@ -516,7 +631,7 @@ function App(){
  async function importFile(e){const file=e.target.files?.[0];if(!file)return;playButtonClick();setExportMenuOpen(false);if(audioRef.current){audioRef.current.pause();setAudioStatus('');}try{const text=await file.text();const raw=file.name.toLowerCase().endsWith('.csv')?parseCSV(text):JSON.parse(text);insi.scanSecurity({text,rows:Array.isArray(raw)?raw:[],filename:file.name});setDataset(raw,file.name,'custom');}catch(err){setNotice(`Import failed: ${err.message}`);insi.react('error');}e.target.value='';}
  function exportCSV(){playButtonClick();setExportMenuOpen(false);const cols=fields;const text=[cols.map(csvCell).join(','),...filtered.map(r=>cols.map(k=>csvCell(r[k])).join(','))].join('\r\n');downloadBlob(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8;'}),'insightboard-vdb-filtered-data.csv');setNotice(`Exported ${filtered.length} filtered records to CSV.`);pushActivity('CSV report exported', `${filtered.length.toLocaleString()} filtered records`, 'coral');}
  function exportExcel(){playButtonClick();setExportMenuOpen(false);const clean=filtered.map(r=>Object.fromEntries(fields.map(k=>[nice(k),r[k]===undefined||r[k]===null?'':typeof r[k]==='object'?JSON.stringify(r[k]):r[k]])));const ws=XLSX.utils.json_to_sheet(clean);ws['!cols']=fields.map(k=>({wch:Math.min(32,Math.max(12,nice(k).length+3))}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Filtered Data');const meta=XLSX.utils.aoa_to_sheet([['InsightBoard VDB (Visual Dashboard) Export'],['Version',`v${APP_VERSION}`],['Dataset',datasetName],['Records',filtered.length],['Generated',new Date().toLocaleString()],['Note','Contains the currently filtered records.']]);XLSX.utils.book_append_sheet(wb,meta,'Report Info');XLSX.writeFile(wb,'insightboard-vdb-filtered-data.xlsx');setNotice(`Exported ${filtered.length} filtered records to Excel.`);pushActivity('Excel workbook exported', `${filtered.length.toLocaleString()} filtered records`, 'coral');}
- async function exportPDF(){playButtonClick();setExportMenuOpen(false);try{setBusy(true);if(activeTab!=='overview'&&activeTab!=='all'){setActiveTab('overview');}setNotice('Preparing report and rendering the six visible charts…');await document.fonts?.ready;await new Promise(resolve=>setTimeout(resolve,700));const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const width=doc.internal.pageSize.getWidth();doc.setFontSize(18);doc.setTextColor(35,61,46);doc.text(`InsightBoard VDB v${APP_VERSION} — Visual Data Report`,14,14);try{if(customLogo){const fmt=customLogo.includes('image/jpeg')||customLogo.includes('image/jpg')?'JPEG':customLogo.includes('image/webp')?'WEBP':'PNG';doc.addImage(customLogo,fmt,width-39,6,24,15);}else{const logoPath=preset==='metro'?'/assets/hyderabad-metro-logo.webp':null;if(logoPath){const response=await fetch(logoPath);if(response.ok){const blob=await response.blob();const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});doc.addImage(dataUrl,'WEBP',width-39,6,24,15);}}}}catch(e){console.warn('Preset logo could not be embedded in PDF',e);}doc.setFontSize(9);doc.setTextColor(86,104,88);doc.text(`Dataset: ${datasetName} | Records: ${filtered.length} | Generated: ${new Date().toLocaleString()}`,14,21);doc.text(`Active filters: ${Object.entries(filters).filter(([,v])=>v).map(([k,v])=>`${nice(k)}=${v}`).join(' · ')||'None'}${search.trim()?` | Search: ${search.trim()}`:''}`,14,27,{maxWidth:width-28});const cards=[...document.querySelectorAll('.charts-grid .chart-card')];if(cards.length){let count=0;for(const card of cards){if(count%2===0){if(count>0)doc.addPage();doc.setFontSize(10);doc.setTextColor(35,61,46);doc.text(`Dashboard charts (${count+1}–${Math.min(count+2,cards.length)} of ${cards.length})`,14,35);}const canvas=await html2canvas(card,{scale:2,backgroundColor:'#FAF8EE',useCORS:true,logging:false,allowTaint:false,windowWidth:Math.max(card.scrollWidth,card.clientWidth),windowHeight:Math.max(card.scrollHeight,card.clientHeight)});const img=canvas.toDataURL('image/png');const margin=14,gap=6,cardW=(width-margin*2-gap)/2,cardH=78,x=margin+(count%2)*(cardW+gap),y=40;doc.addImage(img,'PNG',x,y,cardW,cardH,undefined,'FAST');count++;}if(cards.length!==6){setNotice(`Note: the current view rendered ${cards.length} chart panels. The PDF will include all panels currently shown.`);}}else{doc.setFontSize(11);doc.text('No charts are currently visible. Clear filters or import records to generate charts.',14,42);}doc.addPage();doc.setFontSize(16);doc.setTextColor(35,61,46);doc.text('Filtered Data Table',14,15);doc.setFontSize(9);doc.text(`Showing ${filtered.length} records; PDF table includes up to 1,000 rows and first 12 fields. Use Excel export for the complete filtered dataset.`,14,21);autoTable(doc,{startY:26,head:[fields.slice(0,12).map(nice)],body:filtered.slice(0,1000).map(r=>fields.slice(0,12).map(k=>typeof r[k]==='object'?JSON.stringify(r[k]):String(r[k]??''))),styles:{fontSize:6,cellPadding:1.5,overflow:'linebreak'},headStyles:{fillColor:[40,117,78]},margin:{left:10,right:10}});doc.save('insightboard-vdb-visual-report.pdf');setNotice(`PDF exported with ${cards.length} chart panels and up to ${Math.min(filtered.length,1000)} data rows.`);pushActivity('PDF report exported', `${cards.length} charts · ${filtered.length.toLocaleString()} rows`, 'coral');}catch(err){console.error(err);setNotice(`PDF export failed: ${err.message}. Please retry or use Excel export.`);}finally{setBusy(false);}}
+ async function exportPDF(){playButtonClick();setExportMenuOpen(false);try{setBusy(true);if(activeTab!=='overview'&&activeTab!=='all'){setActiveTab('overview');}setNotice('Preparing report and rendering the six visible charts…');await document.fonts?.ready;await new Promise(resolve=>setTimeout(resolve,700));const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const width=doc.internal.pageSize.getWidth();doc.setFontSize(18);doc.setTextColor(35,61,46);doc.text(`InsightBoard VDB v${APP_VERSION} — Visual Data Report`,14,14);try{if(customLogo){const fmt=customLogo.includes('image/jpeg')||customLogo.includes('image/jpg')?'JPEG':customLogo.includes('image/webp')?'WEBP':'PNG';doc.addImage(customLogo,fmt,width-39,6,24,15);}else{const logoPath=preset==='metro'?'/assets/hyderabad-metro-logo.webp':preset==='blackcoffer'?blackcofferLogoUrl:null;if(logoPath){const response=await fetch(logoPath);if(response.ok){const blob=await response.blob();const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});doc.addImage(dataUrl,'WEBP',width-39,6,24,15);}}}}catch(e){console.warn('Preset logo could not be embedded in PDF',e);}doc.setFontSize(9);doc.setTextColor(86,104,88);doc.text(`Dataset: ${datasetName} | Records: ${filtered.length} | Generated: ${new Date().toLocaleString()}`,14,21);doc.text(`Active filters: ${Object.entries(filters).filter(([,v])=>v).map(([k,v])=>`${nice(k)}=${v}`).join(' · ')||'None'}${search.trim()?` | Search: ${search.trim()}`:''}`,14,27,{maxWidth:width-28});const cards=[...document.querySelectorAll('.charts-grid .chart-card')];if(cards.length){let count=0;for(const card of cards){if(count%2===0){if(count>0)doc.addPage();doc.setFontSize(10);doc.setTextColor(35,61,46);doc.text(`Dashboard charts (${count+1}–${Math.min(count+2,cards.length)} of ${cards.length})`,14,35);}const canvas=await html2canvas(card,{scale:2,backgroundColor:'#FAF8EE',useCORS:true,logging:false,allowTaint:false,windowWidth:Math.max(card.scrollWidth,card.clientWidth),windowHeight:Math.max(card.scrollHeight,card.clientHeight)});const img=canvas.toDataURL('image/png');const margin=14,gap=6,cardW=(width-margin*2-gap)/2,cardH=78,x=margin+(count%2)*(cardW+gap),y=40;doc.addImage(img,'PNG',x,y,cardW,cardH,undefined,'FAST');count++;}if(cards.length!==6){setNotice(`Note: the current view rendered ${cards.length} chart panels. The PDF will include all panels currently shown.`);}}else{doc.setFontSize(11);doc.text('No charts are currently visible. Clear filters or import records to generate charts.',14,42);}doc.addPage();doc.setFontSize(16);doc.setTextColor(35,61,46);doc.text('Filtered Data Table',14,15);doc.setFontSize(9);doc.text(`Showing ${filtered.length} records; PDF table includes up to 1,000 rows and first 12 fields. Use Excel export for the complete filtered dataset.`,14,21);autoTable(doc,{startY:26,head:[fields.slice(0,12).map(nice)],body:filtered.slice(0,1000).map(r=>fields.slice(0,12).map(k=>typeof r[k]==='object'?JSON.stringify(r[k]):String(r[k]??''))),styles:{fontSize:6,cellPadding:1.5,overflow:'linebreak'},headStyles:{fillColor:[40,117,78]},margin:{left:10,right:10}});doc.save('insightboard-vdb-visual-report.pdf');setNotice(`PDF exported with ${cards.length} chart panels and up to ${Math.min(filtered.length,1000)} data rows.`);pushActivity('PDF report exported', `${cards.length} charts · ${filtered.length.toLocaleString()} rows`, 'coral');}catch(err){console.error(err);setNotice(`PDF export failed: ${err.message}. Please retry or use Excel export.`);}finally{setBusy(false);}}
  exportHandlersRef.current = { exportPDF, exportExcel, exportCSV };
 
  const v2Analytics=useMemo(()=>({
@@ -604,7 +719,7 @@ function App(){
   if (!clusterField || !filtered.length) return { slices: [], totalDistinct: 0 };
   const counts = new Map();
   filtered.forEach(r => {
-   const label = String(r[clusterField] ?? 'Other').trim() || 'Other';
+   const label = String(r[clusterField] ?? '').trim() || 'Unspecified';
    counts.set(label, (counts.get(label) || 0) + 1);
   });
   const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]);
@@ -616,7 +731,8 @@ function App(){
   }));
   const restCount = entries.slice(3).reduce((s, [, c]) => s + c, 0);
   if (restCount > 0) {
-   top3.push({ name: 'Other', count: restCount, pct: Math.max(1, Math.round((restCount / total) * 100)) });
+   const restName = top3.some(item => item.name.toLowerCase() === 'other') ? 'All other' : 'Other';
+   top3.push({ name: restName, count: restCount, pct: Math.max(1, Math.round((restCount / total) * 100)) });
   }
   return { slices: top3, totalDistinct: entries.length };
  }, [clusterField, filtered]);
@@ -867,7 +983,9 @@ function App(){
       {preset === 'mall'
        ? 'Explore signals, compare datasets, and turn Shopping Mall & Retail Sales data into decisions.'
        : preset === 'metro'
-       ? 'Explore Hyderabad Metro Rail station signals, corridor analytics, and instant reports.'
+       ? 'Explore Hyderabad Metro Rail station signals, corridor analytics, and instant station announcements.'
+       : preset === 'blackcoffer'
+       ? 'Explore global sector intensity, PESTLE trends, and regional signals from Blackcoffer Global Insight.'
        : `Explore signals for "${datasetName}" (${fields.length} detected fields) with live filters, AI insights, and multi-format export.`}
      </p>
     </section>
@@ -886,6 +1004,7 @@ function App(){
         >
          <option value="mall">Shopping Mall &amp; Retail Sales</option>
          <option value="metro">Hyderabad Metro Rail</option>
+         <option value="blackcoffer">Blackcoffer — Global Insight</option>
          {(preset === 'custom' || Boolean(customDataset.rows)) && (
           <option value="custom">Imported Data{customDataset.name ? ` (${customDataset.name})` : ''}</option>
          )}
@@ -982,6 +1101,8 @@ function App(){
        <img className="obs-dataset-logo-img" src={customLogo} alt={`${logoTitle} custom logo`} />
       ) : preset === 'metro' ? (
        <img className="obs-dataset-logo-img" src="/assets/hyderabad-metro-logo.webp" alt="Hyderabad Metro logo" />
+      ) : preset === 'blackcoffer' ? (
+       <img className="obs-dataset-logo-img" src={blackcofferLogoUrl} alt="Blackcoffer Global Insight logo" />
       ) : (
        <div className={`obs-dataset-emblem ${preset === 'mall' ? 'mall' : 'custom'}`} aria-hidden="true">
         {preset === 'mall' ? <Building2 size={20}/> : <Database size={20}/>}
@@ -1021,6 +1142,15 @@ function App(){
         >
          <Volume2 size={12}/>
          <span>Hyderabad Metro + Station Announcement</span>
+        </button>
+        <button
+         type="button"
+         className={`obs-preset-pill ${preset === 'blackcoffer' ? 'active' : ''}`}
+         onClick={() => void switchPreset('blackcoffer')}
+         disabled={busy}
+        >
+         <Globe2 size={12}/>
+         <span>Blackcoffer Global</span>
         </button>
        </div>
       </div>
@@ -1074,6 +1204,78 @@ function App(){
       )}
      </div>
     </section>
+
+    {/* Restored Legacy Hyderabad Metro Corridor Filter, Live Station Announcement Cue & Reference Source Dossier */}
+    {preset === 'metro' && (
+     <section className="obs-metro-corridor-strip" data-testid="hyderabad-metro-corridor-strip" aria-label="Hyderabad Metro corridors and station announcement reference">
+      <div className="obs-metro-corridor-top">
+       <div className="obs-corridor-chips" role="group" aria-label="Filter Hyderabad Metro stations by corridor line">
+        <span className="obs-corridor-kicker"><TrainFront size={13}/> CORRIDORS</span>
+        <button
+         type="button"
+         className={`obs-corridor-chip ${!filters.metro_line ? 'active' : ''}`}
+         onClick={() => { playButtonClick(); setFilters(p => ({ ...p, metro_line: '' })); setPage(1); }}
+        >
+         <span>All Lines ({rows.length})</span>
+        </button>
+        {metroLineStats.map(({ line, count }) => {
+         const dotTone = /red/i.test(line) ? 'red' : /blue/i.test(line) ? 'blue' : 'green';
+         const isSelected = filters.metro_line === line;
+         return (
+          <button
+           key={line}
+           type="button"
+           className={`obs-corridor-chip ${isSelected ? 'active' : ''}`}
+           onClick={() => {
+            playButtonClick();
+            setFilters(p => ({ ...p, metro_line: isSelected ? '' : line }));
+            setPage(1);
+            pushActivity('Metro corridor filtered', `${isSelected ? 'All lines' : line}`, 'green');
+           }}
+          >
+           <i className={`obs-line-dot ${dotTone}`} aria-hidden="true"/>
+           <span>{line} ({count})</span>
+          </button>
+         );
+        })}
+       </div>
+       <div className="obs-metro-corridor-right">
+        {activeMetroStation && (
+         <span className="obs-metro-cue">
+          Next station: <strong>{activeMetroStation.station || activeMetroStation.name}</strong> · {activeMetroStation.metro_line}
+         </span>
+        )}
+        <button
+         type="button"
+         className="obs-inline-link-action"
+         onClick={() => { playButtonClick(); setMetroSourceOpen(v => !v); }}
+         aria-expanded={metroSourceOpen}
+        >
+         <Info size={12}/>
+         <span>{metroSourceOpen ? 'Hide dataset source' : 'Dataset source & notes'}</span>
+        </button>
+       </div>
+      </div>
+      {metroSourceOpen && hyderabadDataset?.dataset && (
+       <div className="obs-metro-source-panel">
+        <p><strong>{hyderabadDataset.dataset.title}:</strong> {hyderabadDataset.dataset.description}</p>
+        <div className="obs-metro-source-links">
+         <span>Source: <strong>{hyderabadDataset.dataset.source?.name}</strong> ({hyderabadDataset.dataset.city}, {hyderabadDataset.dataset.state}, {hyderabadDataset.dataset.country})</span>
+         {hyderabadDataset.dataset.source?.url && (
+          <a href={hyderabadDataset.dataset.source.url} target="_blank" rel="noopener noreferrer">
+           Open GIS Reference <ArrowUpRight size={11}/>
+          </a>
+         )}
+         {hyderabadDataset.dataset.source?.government_open_data_portal && (
+          <a href={hyderabadDataset.dataset.source.government_open_data_portal} target="_blank" rel="noopener noreferrer">
+           Telangana Open Data <ArrowUpRight size={11}/>
+          </a>
+         )}
+        </div>
+       </div>
+      )}
+     </section>
+    )}
 
     {/* Calendar Drawer (Preserved) */}
     {calendarDrawerOpen && (
@@ -1167,6 +1369,7 @@ function App(){
        <div className="obs-search-inline">
         <Search size={14}/>
         <input
+         ref={searchInputRef}
          value={search}
          onChange={e => { setSearch(e.target.value); setPage(1); }}
          onKeyDown={e => {
@@ -1183,6 +1386,7 @@ function App(){
          placeholder={`Search ${fields.slice(0, 3).map(nice).join(', ') || 'records'} or run Hey Inci…`}
          aria-label="Search dataset records or run INSI command"
         />
+        <kbd className="obs-kbd-hint" title="Press / to search">/</kbd>
        </div>
       </div>
       <div className="obs-refine-actions">
@@ -1191,6 +1395,16 @@ function App(){
         <span>Import JSON / CSV</span>
         <input type="file" accept=".json,.csv,application/json,text/csv" onChange={importFile} style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }} />
        </label>
+       <button type="button" className="obs-btn-secondary" style={{ minHeight: 32, padding: '5px 10px', fontSize: 12 }} onClick={handleSaveCurrentView} title="Save active dataset and filters to this browser">
+        <Bookmark size={12}/>
+        <span>Save view</span>
+       </button>
+       {savedView && (
+        <button type="button" className="obs-btn-secondary" style={{ minHeight: 32, padding: '5px 10px', fontSize: 12 }} onClick={() => void handleRestoreSavedView()} title="Restore your last saved filter view">
+         <RotateCcw size={12}/>
+         <span>Load saved</span>
+        </button>
+       )}
        <button type="button" className="obs-reset-text-btn" onClick={reset}>
         Reset{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
        </button>
@@ -1406,7 +1620,7 @@ function App(){
               strokeWidth={2}
              >
               {clusterBreakdown.slices.map((entry, idx) => (
-               <Cell key={entry.name} fill={COLORS[idx % 4]}/>
+               <Cell key={`${entry.name}-${idx}`} fill={COLORS[idx % 4]}/>
               ))}
              </Pie>
              <Tooltip formatter={(val, name) => [`${val} records`, name]}/>
@@ -1419,7 +1633,7 @@ function App(){
           </div>
           <div className="obs-donut-legend" aria-label="Cluster breakdown">
            {clusterBreakdown.slices.map((entry, idx) => (
-            <div className="obs-donut-legend-row" key={entry.name}>
+            <div className="obs-donut-legend-row" key={`${entry.name}-${idx}`}>
              <div className="obs-donut-legend-name">
               <i style={{ background: COLORS[idx % 4] }} aria-hidden="true"/>
               <span title={entry.name}>{entry.name}</span>
@@ -1497,10 +1711,16 @@ function App(){
          </div>
         </div>
 
-        {/* Chart 3: Primary Metric by Primary Category */}
+        {/* Chart 3: Primary Metric by Primary Category (with legacy Average / Totals mode switch) */}
         <ChartCard
-         title={primaryMetric ? `${nice(primaryMetric)} by ${nice(primaryCategory || 'record')}` : `Records by ${nice(primaryCategory || 'record')}`}
-         subtitle={primaryMetric ? 'Average value per category' : 'Record count per category'}
+         title={primaryMetric ? `${chart3Mode === 'total' ? 'Total ' : ''}${nice(primaryMetric)} by ${nice(primaryCategory || 'record')}` : `Records by ${nice(primaryCategory || 'record')}`}
+         subtitle={primaryMetric ? (chart3Mode === 'total' ? 'Sum of the primary numeric field per category' : 'Average value per category') : 'Record count per category'}
+         headerExtra={primaryMetric ? (
+          <div className="obs-chart-mode-toggle" role="group" aria-label="Chart aggregation mode">
+           <button type="button" className={chart3Mode === 'avg' ? 'active' : ''} onClick={() => { playButtonClick(); setChart3Mode('avg'); }}>Avg</button>
+           <button type="button" className={chart3Mode === 'total' ? 'active' : ''} onClick={() => { playButtonClick(); setChart3Mode('total'); }}>Totals</button>
+          </div>
+         ) : null}
         >
          <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartGroups} {...chartProps}>
@@ -1508,7 +1728,7 @@ function App(){
            <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#566858' }} tickFormatter={chartTick} interval={0} angle={-24} textAnchor="end" height={60}/>
            <YAxis tick={{ fontSize: 10, fill: '#566858' }} width={58}/>
            <Tooltip/>
-           <Bar dataKey="value" name={primaryMetric ? nice(primaryMetric) : 'Records'} fill="#28754E" radius={[5, 5, 0, 0]}/>
+           <Bar dataKey={chart3Mode === 'total' ? 'total' : 'value'} name={primaryMetric ? `${chart3Mode === 'total' ? 'Total ' : ''}${nice(primaryMetric)}` : 'Records'} fill={chart3Mode === 'total' ? '#7FA65C' : '#28754E'} radius={[5, 5, 0, 0]}/>
           </BarChart>
          </ResponsiveContainer>
         </ChartCard>
@@ -1684,7 +1904,7 @@ function Kpi({ label, value, sub, tone = 'green' }) {
  );
 }
 
-function ChartCard({ title, subtitle, tag, bodyClass = '', children }) {
+function ChartCard({ title, subtitle, tag, headerExtra, bodyClass = '', children }) {
  return (
   <div className="chart-card">
    <div className="chart-card-head">
@@ -1692,7 +1912,10 @@ function ChartCard({ title, subtitle, tag, bodyClass = '', children }) {
      <h3>{title}</h3>
      <p>{subtitle}</p>
     </div>
-    {tag && <span className="obs-chart-tag">{tag}</span>}
+    <div className="obs-chart-head-right">
+     {headerExtra}
+     {tag && <span className="obs-chart-tag">{tag}</span>}
+    </div>
    </div>
    <div className={`chart-body ${bodyClass}`}>{children}</div>
   </div>

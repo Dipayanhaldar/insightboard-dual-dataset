@@ -1008,6 +1008,195 @@ textarea {
   }
 }
 
+/* Restored Legacy Hyderabad Metro Corridor & Station Announcement Strip */
+.obs-metro-corridor-strip {
+  background: var(--obs-surface);
+  border: 1px solid var(--obs-border);
+  border-left: 3px solid var(--obs-green);
+  border-radius: 12px;
+  padding: 11px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.obs-metro-corridor-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.obs-corridor-chips {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.obs-corridor-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--obs-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--obs-muted);
+  margin-right: 4px;
+}
+
+.obs-corridor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--obs-border);
+  background: var(--obs-bg);
+  color: var(--obs-ink);
+  font-family: var(--obs-font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.obs-corridor-chip:hover {
+  border-color: var(--obs-green);
+  background: var(--obs-kpi-1);
+}
+
+.obs-corridor-chip.active {
+  background: var(--obs-green);
+  border-color: var(--obs-green);
+  color: #FAF8EE;
+}
+
+.obs-line-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.obs-line-dot.red { background: #C44C3C; }
+.obs-line-dot.blue { background: #2F6DA3; }
+.obs-line-dot.green { background: #28754E; }
+
+.obs-corridor-chip.active .obs-line-dot {
+  box-shadow: 0 0 0 1.5px #FAF8EE;
+}
+
+.obs-metro-corridor-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.obs-metro-cue {
+  font-size: 12px;
+  color: var(--obs-muted);
+}
+
+.obs-metro-cue strong {
+  color: var(--obs-ink);
+  font-weight: 600;
+}
+
+.obs-metro-source-panel {
+  border-top: 1px solid var(--obs-border);
+  padding-top: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--obs-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.obs-metro-source-panel p {
+  margin: 0;
+}
+
+.obs-metro-source-panel strong {
+  color: var(--obs-ink);
+}
+
+.obs-metro-source-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+}
+
+.obs-metro-source-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--obs-green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.obs-metro-source-links a:hover {
+  text-decoration: underline;
+}
+
+/* Search keyboard hint & Chart Avg/Totals toggle */
+.obs-kbd-hint {
+  font-family: var(--obs-font-mono);
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--obs-border);
+  background: var(--obs-surface);
+  color: var(--obs-muted);
+  flex-shrink: 0;
+}
+
+.obs-chart-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.obs-chart-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--obs-border);
+  background: var(--obs-bg);
+}
+
+.obs-chart-mode-toggle button {
+  border: 0;
+  background: transparent;
+  color: var(--obs-muted);
+  font-family: var(--obs-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.obs-chart-mode-toggle button.active {
+  background: var(--obs-green);
+  color: #FAF8EE;
+}
+
 /* Status Notice Banner */
 .notice {
   display: flex !important;
