@@ -828,7 +828,7 @@ function App(){
 
    {experienceMode === 'corporate' && <>
    <div className="obs-side-section">CORPORATE TOOLS</div>
-   <nav className="obs-nav-list" aria-label="Corporate workspace management">
+   <nav className="obs-nav-list" aria-label="Locked In workspace management">
     <button
      type="button"
      className={`obs-nav-btn workspace-tab-btn ${activeTab === 'quotas' ? 'active' : ''}`}
@@ -891,9 +891,9 @@ function App(){
      </div>
     </div>
     <div className="obs-mobile-header-actions">
-     <div className="experience-mode-switch" role="group" aria-label="Workspace experience mode">
-      <button type="button" className={experienceMode === 'standard' ? 'selected' : ''} aria-pressed={experienceMode === 'standard'} onClick={() => switchExperienceMode('standard')}>Standard</button>
-      <button type="button" className={experienceMode === 'corporate' ? 'selected' : ''} aria-pressed={experienceMode === 'corporate'} onClick={() => switchExperienceMode('corporate')}>Corporate</button>
+     <div className="experience-mode-switch" role="group" aria-label="Vibe / Locked In workspace mode">
+      <button type="button" className={experienceMode === 'standard' ? 'selected' : ''} aria-pressed={experienceMode === 'standard'} onClick={() => switchExperienceMode('standard')}>Vibe</button>
+      <button type="button" className={experienceMode === 'corporate' ? 'selected' : ''} aria-pressed={experienceMode === 'corporate'} onClick={() => switchExperienceMode('corporate')}>Locked In</button>
      </div>
      <button
       type="button"
@@ -937,9 +937,9 @@ function App(){
     <div className="obs-meta-bar">
      <div className="obs-meta-date">{formattedHeaderDate} &nbsp;/&nbsp; {activeTabMetaLabel}</div>
      <div className="obs-meta-right">
-      <div className="experience-mode-switch desktop-mode-switch" role="group" aria-label="Workspace experience mode">
-       <button type="button" className={experienceMode === 'standard' ? 'selected' : ''} aria-pressed={experienceMode === 'standard'} onClick={() => switchExperienceMode('standard')}>Standard</button>
-       <button type="button" className={experienceMode === 'corporate' ? 'selected' : ''} aria-pressed={experienceMode === 'corporate'} onClick={() => switchExperienceMode('corporate')}>Corporate</button>
+      <div className="experience-mode-switch desktop-mode-switch" role="group" aria-label="Vibe / Locked In workspace mode">
+       <button type="button" className={experienceMode === 'standard' ? 'selected' : ''} aria-pressed={experienceMode === 'standard'} onClick={() => switchExperienceMode('standard')}>Vibe</button>
+       <button type="button" className={experienceMode === 'corporate' ? 'selected' : ''} aria-pressed={experienceMode === 'corporate'} onClick={() => switchExperienceMode('corporate')}>Locked In</button>
       </div>
       <span className="obs-live-tag">MADE IN INDIA · v{APP_VERSION}</span>
       <button
