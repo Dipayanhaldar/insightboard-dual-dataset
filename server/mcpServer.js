@@ -5,6 +5,7 @@ import {
   executeInsiCommand,
   extractConnectorRecords
 } from '../src/v2/insiOperatorEngine.js';
+import { analyzeDataset, askDataset } from '../src/intelligence/engine.js';
 
 const MAX_RECORDS = 2500;
 const MAX_RESULT_ROWS = 100;
@@ -73,12 +74,15 @@ export function createInsiMcpServer() {
       version: '3.0.0',
       transport: 'MCP Streamable HTTP',
       permissions: 'read-only',
-      tools: ['get_connector_capabilities', 'analyze_dataset', 'analyze_sample_mall_dataset'],
+      tools: ['get_connector_capabilities', 'analyze_dataset', 'analyze_sample_mall_dataset', 'ask_dataset', 'validate_dataset', 'get_visual_blueprint'],
       maxRecordsPerAnalysis: MAX_RECORDS,
+      maxRecordsForIntelligenceTools: 10000,
       maxReturnedDetailRows: MAX_RESULT_ROWS,
       persistence: 'No submitted dataset or analysis result is stored by the MCP tools.',
       aiProviderCalls: 0,
-      supportedInputs: ['JSON records', 'built-in public mall sample dataset']
+      supportedInputs: ['JSON records', 'built-in public mall sample dataset'],
+      explainability: ['calculation', 'source columns', 'assumptions', 'evidence'],
+      capabilities: ['natural-language questions', 'data-quality validation', 'visualization specifications', 'relationship analysis', 'descriptive decision splits']
     })
   );
 
@@ -138,6 +142,23 @@ export function createInsiMcpServer() {
         command
       }));
     }
+  );
+
+
+  server.registerTool(
+    'ask_dataset',
+    { title: 'Ask a dataset', description: 'Answer a natural-language question using deterministic dataset calculations. Returns calculation, source columns, assumptions and evidence. In-memory and read-only; maximum 10,000 rows.', inputSchema: { records: z.array(z.record(z.string(), z.unknown())).max(10000), question: z.string().trim().min(1).max(500), datasetName: z.string().trim().max(140).default('MCP dataset') }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+    async ({ records, question, datasetName }) => asToolResult(askDataset({ records, question, datasetName }))
+  );
+  server.registerTool(
+    'validate_dataset',
+    { title: 'Validate dataset quality', description: 'Detect missing cells, duplicate rows, invalid numeric values and IQR outlier candidates. Returns a heuristic quality score and evidence. In-memory and read-only; maximum 10,000 rows.', inputSchema: { records: z.array(z.record(z.string(), z.unknown())).max(10000), datasetName: z.string().trim().max(140).default('MCP dataset') }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+    async ({ records, datasetName }) => { const r = analyzeDataset({ records, datasetName }); return asToolResult({ dataset: r.dataset, quality: r.quality, anomalies: r.anomalies, profile: r.profile, evidence: r.evidence }); }
+  );
+  server.registerTool(
+    'get_visual_blueprint',
+    { title: 'Get visualization and relationship blueprint', description: 'Recommend chart specifications, numeric relationships and a descriptive decision split for supplied JSON records. In-memory and read-only; maximum 10,000 rows.', inputSchema: { records: z.array(z.record(z.string(), z.unknown())).max(10000), datasetName: z.string().trim().max(140).default('MCP dataset') }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+    async ({ records, datasetName }) => { const r = analyzeDataset({ records, datasetName }); return asToolResult({ visualizations: r.visualizations, relationships: r.relationships, decisionTree: r.decisionTree, numericStats: r.numericStats }); }
   );
 
   return server;

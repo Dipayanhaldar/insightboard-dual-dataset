@@ -13,6 +13,11 @@ import statistics
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+try:
+    from .insightboard import analyze as analyze_dataset, ask as ask_dataset
+except ImportError:
+    from insightboard import analyze as analyze_dataset, ask as ask_dataset
+
 
 def to_float(val):
     if val is None or val == "":
@@ -220,8 +225,17 @@ class PythonAnalyticsHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
         self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.end_headers()
 
     def do_GET(self):
         if self.path.startswith("/health"):
@@ -243,6 +257,19 @@ class PythonAnalyticsHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Python endpoint not found"})
 
     def do_POST(self):
+        if self.path.startswith("/intelligence/analyze") or self.path.startswith("/intelligence/ask"):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(min(length, 5 * 1024 * 1024)).decode("utf-8")
+                payload = json.loads(raw) if raw else {}
+                if self.path.startswith("/intelligence/ask"):
+                    result = ask_dataset(payload.get("records") or [], payload.get("question") or "", payload.get("datasetName") or "Python API dataset")
+                else:
+                    result = analyze_dataset(payload.get("records") or [], payload.get("datasetName") or "Python API dataset")
+                self._send_json(200, result)
+            except Exception as exc:
+                self._send_json(400, {"error": f"Python intelligence error: {exc}"})
+            return
         if self.path.startswith("/analyze"):
             try:
                 length = int(self.headers.get("Content-Length", "0"))
