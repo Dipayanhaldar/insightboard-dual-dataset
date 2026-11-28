@@ -13,6 +13,7 @@ import * as XLSX from 'xlsx';
 import './dashboard-redesign.css';
 import './styles.css';
 import './observatory-theme.css';
+import './experience-modes.css';
 import RetailCommandCenter from './v2/RetailCommandCenter.jsx';
 import V2Workspace from './v2/V2Workspace.jsx';
 import DatasetCompare from './v2/DatasetCompare.jsx';
@@ -106,6 +107,7 @@ function App(){
  const [ingestionError,setIngestionError]=useState('');
  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('insightboard-theme')==='dark'?'dark':'light';}catch{return 'light';}});
  const [activeTab,setActiveTab]=useState('overview');
+ const [experienceMode,setExperienceMode]=useState(()=>{try{return localStorage.getItem('insightboard-experience-mode')==='corporate'?'corporate':'standard';}catch{return 'standard';}});
  const [tableOpen,setTableOpen]=useState(false);
  const [bootSplash,setBootSplash]=useState(true);
  const [calendarDrawerOpen,setCalendarDrawerOpen]=useState(false);
@@ -614,7 +616,20 @@ function App(){
 
  function handleSwitchTab(tabId){
   playButtonClick();
+  if(['studio','quotas','help','all'].includes(tabId) && experienceMode!=='corporate'){
+   setExperienceMode('corporate');
+   try{localStorage.setItem('insightboard-experience-mode','corporate');}catch{}
+  }
   setActiveTab(tabId);
+  setSidebarOpen(false);
+ }
+
+ function switchExperienceMode(nextMode){
+  if(nextMode===experienceMode)return;
+  playButtonClick();
+  setExperienceMode(nextMode);
+  try{localStorage.setItem('insightboard-experience-mode',nextMode);}catch{}
+  if(nextMode==='standard' && ['studio','quotas','help','all'].includes(activeTab))setActiveTab('overview');
   setSidebarOpen(false);
  }
 
@@ -749,9 +764,12 @@ function App(){
   { id: 'json', label: 'JSON Visualizer', icon: Database }
  ];
 
+ const visiblePrimaryNavItems = experienceMode === 'standard'
+  ? primaryNavItems.filter(item => item.id !== 'studio')
+  : primaryNavItems;
  const chartProps={margin:{top:8,right:12,left:0,bottom:4}};
 
- return <div className={`app-shell theme-${theme}`}>
+ return <div className={`app-shell theme-${theme} experience-${experienceMode}`}>
   <InsiPetBot
    datasetName={datasetName}
    recordCount={filtered.length}
@@ -790,7 +808,7 @@ function App(){
 
    <div className="obs-side-section">WORKSPACE</div>
    <nav className="obs-nav-list" aria-label="Primary workspace sections">
-    {primaryNavItems.map(item => {
+    {visiblePrimaryNavItems.map(item => {
      const IconComp = item.icon;
      const isActive = activeTab === item.id;
      return (
@@ -808,8 +826,9 @@ function App(){
     })}
    </nav>
 
-   <div className="obs-side-section">MANAGE</div>
-   <nav className="obs-nav-list" aria-label="Workspace management">
+   {experienceMode === 'corporate' && <>
+   <div className="obs-side-section">CORPORATE TOOLS</div>
+   <nav className="obs-nav-list" aria-label="Locked In workspace management">
     <button
      type="button"
      className={`obs-nav-btn workspace-tab-btn ${activeTab === 'quotas' ? 'active' : ''}`}
@@ -835,6 +854,7 @@ function App(){
      <span>{activeTab === 'all' ? 'Compact view' : 'Expand all'}</span>
     </button>
    </nav>
+   </>}
 
    <div className="obs-sidebar-spacer"/>
 
@@ -871,6 +891,10 @@ function App(){
      </div>
     </div>
     <div className="obs-mobile-header-actions">
+     <div className="experience-mode-switch" role="group" aria-label="Vibe / Locked In workspace mode">
+      <button type="button" className={experienceMode === 'standard' ? 'selected' : ''} aria-pressed={experienceMode === 'standard'} onClick={() => switchExperienceMode('standard')}>Vibe</button>
+      <button type="button" className={experienceMode === 'corporate' ? 'selected' : ''} aria-pressed={experienceMode === 'corporate'} onClick={() => switchExperienceMode('corporate')}>Locked In</button>
+     </div>
      <button
       type="button"
       className="obs-menu-trigger"
@@ -883,17 +907,17 @@ function App(){
      </button>
      <button
       type="button"
-      className="obs-avatar"
+      className="obs-icon-pill-btn obs-account-quick-link"
       onClick={() => handleSwitchTab('studio')}
-      title="Account, AI Studio & Preferences"
-      aria-label="Open account and AI studio"
+      title="Open account, sign-in and AI Studio"
+      aria-label="Account and sign in"
      >
-      DH
+      <Settings size={14}/><span>Account</span>
      </button>
     </div>
    </div>
    <nav className="obs-tablet-tabs" aria-label="Tablet module tabs">
-    {primaryNavItems.map(item => (
+    {visiblePrimaryNavItems.map(item => (
      <button
       key={item.id}
       type="button"
@@ -913,6 +937,10 @@ function App(){
     <div className="obs-meta-bar">
      <div className="obs-meta-date">{formattedHeaderDate} &nbsp;/&nbsp; {activeTabMetaLabel}</div>
      <div className="obs-meta-right">
+      <div className="experience-mode-switch desktop-mode-switch" role="group" aria-label="Vibe / Locked In workspace mode">
+       <button type="button" className={experienceMode === 'standard' ? 'selected' : ''} aria-pressed={experienceMode === 'standard'} onClick={() => switchExperienceMode('standard')}>Vibe</button>
+       <button type="button" className={experienceMode === 'corporate' ? 'selected' : ''} aria-pressed={experienceMode === 'corporate'} onClick={() => switchExperienceMode('corporate')}>Locked In</button>
+      </div>
       <span className="obs-live-tag">MADE IN INDIA · v{APP_VERSION}</span>
       <button
        type="button"
@@ -937,12 +965,12 @@ function App(){
       </button>
       <button
        type="button"
-       className="obs-avatar obs-desktop-avatar"
+       className="obs-icon-pill-btn obs-account-quick-link obs-desktop-avatar"
        onClick={() => handleSwitchTab('studio')}
-       title="Account & AI Studio"
-       aria-label="Account and AI Studio"
+       title="Open account, sign-in and AI Studio"
+       aria-label="Account and sign in"
       >
-       DH
+       <Settings size={14}/><span>Account / Sign in</span>
       </button>
      </div>
     </div>
