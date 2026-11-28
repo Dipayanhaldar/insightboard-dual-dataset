@@ -24,6 +24,7 @@ import GnaniVoiceStudio from './GnaniVoiceStudio.jsx';
 import AIProviderHub, { generateZeroCostCloudSummary } from './AIProviderHub.jsx';
 import UsageQuotasPanel from './UsageQuotasPanel.jsx';
 import { playButtonClick, summonInsi } from './uiSound.js';
+import IntelligenceWorkbench from './IntelligenceWorkbench.jsx';
 
 const GEMINI_BROWSER_MODEL = 'gemini-2.5-flash';
 const LANGUAGES = [
@@ -572,6 +573,10 @@ export default function V2Workspace({
 
       <div className="workspace-tabs-bar" style={{ marginBottom: 18 }} role="tablist" aria-label="Studio sub-modules">
         <div className="workspace-tabs-group">
+          <button type="button" className={`workspace-tab-btn btn-3d ${studioTab === 'intelligence_engine' ? 'active' : ''}`} onClick={() => { playButtonClick(); setStudioTab('intelligence_engine'); }}>
+            <Database size={14} /> <span>Intelligence Engine</span>
+          </button>
+
           <button
             type="button"
             className={`workspace-tab-btn btn-3d ${studioTab === 'python_search' ? 'active' : ''}`}
@@ -629,6 +634,7 @@ export default function V2Workspace({
       </div>
 
       {(studioTab === 'usage_quotas' || studioTab === 'all') && <UsageQuotasPanel />}
+      {(studioTab === 'intelligence_engine' || studioTab === 'all') && <IntelligenceWorkbench rows={rows} fields={fields} datasetName={datasetName} />}
 
       {(studioTab === 'python_search' || studioTab === 'all') && (
         <AIProviderHub rows={rows} fields={fields} datasetName={datasetName} analytics={analytics} />
