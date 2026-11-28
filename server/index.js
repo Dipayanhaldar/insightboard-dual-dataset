@@ -151,6 +151,29 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '10mb' }));
 
+// The static frontend is hosted on Vercel while the API may run on Render.
+// Allow only the configured app origin and this project's Vercel deployment hosts.
+const configuredPortalOrigins = (process.env.DEVELOPER_PORTAL_ORIGINS || process.env.APP_URL || '')
+  .split(',').map(value => value.trim().replace(/\\/$/, '')).filter(Boolean);
+function isAllowedPortalOrigin(origin) {
+  if (!origin) return false;
+  if (configuredPortalOrigins.includes(origin)) return true;
+  return /^https:\\/\\/insightboard-dual-dataset(?:-[a-z0-9-]+)?-dipayan-haldar\\.vercel\\.app$/i.test(origin);
+}
+app.use('/api', (req, res, next) => {
+  const origin = req.get('origin') || '';
+  if (isAllowedPortalOrigin(origin)) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Vary', 'Origin');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key');
+    res.set('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
+
+
 function sanitizePayloadValue(val, depth = 0) {
   if (depth > 8 || val === null || val === undefined) return val;
   if (typeof val === 'string') {
