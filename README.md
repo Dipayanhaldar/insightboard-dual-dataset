@@ -134,3 +134,16 @@ InsightBoard now includes a deterministic intelligence core for natural-language
 - **Architecture and limits:** see [docs/INTELLIGENCE_ENGINE.md](docs/INTELLIGENCE_ENGINE.md).
 
 The analysis API processes caller-supplied records in memory and does not persist them. MongoDB currently backs application accounts/reports; arbitrary SQL and third-party database browsing are not enabled in this release. Correlation is not causation, the quality score is heuristic, and the decision split is descriptive rather than a validated predictive model.
+
+
+## Developer Platform
+
+InsightBoard is API-first for integrations, with a visual website, CLI, Python SDK and MCP access.
+
+- **Developer portal:** [Open the API key and usage dashboard](https://insightboard-dual-dataset.vercel.app/developers.html)
+- **Developer guide:** [Quick start, endpoints, authentication and limits](public/developer-guide.md)
+- **OpenAPI 3.1 specification:** [public/openapi.yaml](public/openapi.yaml)
+- **CLI guide:** [docs/CLI_GUIDE.md](docs/CLI_GUIDE.md)
+- **Python SDK guide:** [docs/PYTHON_SDK.md](docs/PYTHON_SDK.md)
+
+Start without a key using the public sandbox endpoints under `/api/v1/sandbox`. Create an account API key in the developer portal before using `/api/v1/intelligence`. Keys are displayed only once and stored as SHA-256 hashes. Never commit credentials or expose them in browser code.
