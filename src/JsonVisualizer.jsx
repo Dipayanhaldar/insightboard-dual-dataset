@@ -27,6 +27,7 @@ function buildJsonGraph(rootValue) {
   const nodes = [];
   const edges = [];
   let nextLeafY = 0;
+  let nodeCount = 0;
 
   const describe = (value) => {
     if (Array.isArray(value)) return { kind: 'array', summary: value.length + (value.length === 1 ? ' item' : ' items') };
@@ -42,7 +43,8 @@ function buildJsonGraph(rootValue) {
 
   function visit(value, key, path, depth, parentId) {
     if (depth > MAX_DEPTH) throw new Error('JSON nesting exceeds the safe limit of ' + MAX_DEPTH + ' levels.');
-    if (nodes.length >= MAX_NODES) throw new Error('JSON contains more than ' + MAX_NODES + ' visual nodes. Split the data into smaller files.');
+    nodeCount += 1;
+    if (nodeCount > MAX_NODES) throw new Error('JSON contains more than ' + MAX_NODES + ' visual nodes. Split the data into smaller files.');
     const id = path || 'root';
     const info = describe(value);
     const entries = Array.isArray(value)
