@@ -1,0 +1,95 @@
+openapi: 3.1.0
+info:
+  title: InsightBoard Developer API
+  version: 1.0.0
+  description: API-first deterministic dataset analysis, question answering and sandbox testing.
+servers:
+  - url: https://insightboard-v2-bsiu.onrender.com
+paths:
+  /api/v1/intelligence/analyze:
+    post:
+      operationId: analyzeDataset
+      summary: Analyze a dataset
+      security: [{ InsightBoardApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DatasetRequest'
+      responses:
+        '200': { description: Analysis result with profile, quality, statistics, relationships, visualizations and evidence. }
+        '400': { description: Invalid dataset. }
+        '401': { description: Missing, invalid or revoked API key. }
+        '429': { description: Rate limit reached. }
+  /api/v1/intelligence/ask:
+    post:
+      operationId: askDataset
+      summary: Ask a question about a dataset
+      security: [{ InsightBoardApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DatasetRequest'
+                - type: object
+                  required: [question]
+                  properties:
+                    question: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Answer with calculation, source columns, assumptions and evidence. }
+        '400': { description: Invalid request. }
+        '401': { description: Missing, invalid or revoked API key. }
+  /api/v1/sandbox/sample:
+    get:
+      operationId: getSandboxSample
+      summary: Retrieve the public retail sample dataset
+      responses:
+        '200': { description: Sample dataset; read-only and non-persistent. }
+  /api/v1/sandbox/analyze:
+    post:
+      operationId: sandboxAnalyze
+      summary: Test analysis without an API key
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DatasetRequest' }
+      responses:
+        '200': { description: Sandbox analysis result (maximum 500 rows). }
+        '400': { description: Invalid request or row limit exceeded. }
+  /api/v1/sandbox/ask:
+    post:
+      operationId: sandboxAsk
+      summary: Test dataset questions without an API key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DatasetRequest'
+                - type: object
+                  required: [question]
+                  properties:
+                    question: { type: string, maxLength: 500 }
+      responses:
+        '200': { description: Sandbox answer (maximum 500 rows). }
+components:
+  securitySchemes:
+    InsightBoardApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    DatasetRequest:
+      type: object
+      required: [records]
+      properties:
+        datasetName: { type: string, maxLength: 140 }
+        records:
+          type: array
+          maxItems: 10000
+          items: { type: object, additionalProperties: true }
