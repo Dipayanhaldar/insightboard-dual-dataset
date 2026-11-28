@@ -76,6 +76,7 @@ export function createInsiMcpServer() {
       permissions: 'read-only',
       tools: ['get_connector_capabilities', 'analyze_dataset', 'analyze_sample_mall_dataset', 'ask_dataset', 'validate_dataset', 'get_visual_blueprint'],
       maxRecordsPerAnalysis: MAX_RECORDS,
+      maxRecordsForIntelligenceTools: 10000,
       maxReturnedDetailRows: MAX_RESULT_ROWS,
       persistence: 'No submitted dataset or analysis result is stored by the MCP tools.',
       aiProviderCalls: 0,
