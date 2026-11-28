@@ -1,149 +1,297 @@
-# InsightBoard VDB (Visual Dashboard) — `v3.0.0`
+<!--
+  InsightBoard VDB — repository overview
+  Keep feature claims aligned with tested code and the deployed service.
+-->
 
-**InsightBoard VDB (Visual Dashboard)** is an enterprise-ready **Shopping Mall Management, Retail Sales Intelligence, and Schema-Aware Visual Dashboard** platform built with React 18, Vite, Recharts, Python 3 Scientific Analytics, and Node.js/Express.
+<div align="center">
 
-Designed for both **corporate operations (Shopping Mall Directors, Retail Leasing Managers, Sales Analysts)** and **offline field/mall environments**, InsightBoard VDB transforms raw JSON, CSV, POS exports, and live webhooks into an interactive command center powered by **INSI (`insi.ai`)** — an autonomous 3D robot mascot and voice-guided executive data operator.
+# InsightBoard VDB
 
----
+### Explainable data intelligence for dashboards, developers and AI assistants.
 
-## Synchronized Multi-Platform Version (`v3.0.0`)
+**Turn JSON and CSV records into evidence-backed analysis, data-quality checks and visualisation plans — directly in a workspace or through a compatible AI assistant.**
 
-All connected surfaces share the same semantic release version and are validated automatically in CI/CD:
+[![React](https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![MCP](https://img.shields.io/badge/AI_Connector-MCP-6C5CE7)](docs/MCP_CONNECTOR.md)
+[![OpenAPI](https://img.shields.io/badge/API-OpenAPI_3.1-85EA2D?logo=swagger&logoColor=black)](public/openapi.yaml)
+[![License](https://img.shields.io/badge/License-See_repository-lightgrey)](LICENSE)
 
-| Platform / Surface | Version | Status / Package Identifier |
-| :--- | :--- | :--- |
-| **Web Application (PWA & Browser)** | `v3.0.0` | Displayed in top badge, sidebar, Release Center & footer |
-| **Backend API (`/api/version`)** | `v3.0.0` | Synchronized via `package.json` & `public/release-info.json` |
-| **Microsoft Store Windows App** | `3.0.0.0` | Store ID: `9N20PQ3BJRSG` (`InsightBoard VDB`) |
-| **Android APK Package** | `v3.0.0` | Automated Gradle/Capacitor APK (`InsightBoard-VDB-v3.0.0.apk`) |
+[**Open InsightBoard**](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/) ·
+[**Try Developer Sandbox**](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/developers.html#sandbox) ·
+[**MCP Setup Guide**](docs/MCP_CONNECTOR.md) ·
+[**API Documentation**](public/developer-guide.md)
 
----
-
-## Version History & Feature Matrix (What Each Version Includes)
-
-### `v3.0.0` — INSI (`insi.ai`) Autonomous Voice Operator & Separated 3-Mode Universal Connector (Current Release)
-- **Hands-Free `"Hey INSI"` Wake-Word & Phonetic STT Operator**: Recognizes `"Hey INSI"` and phonetic browser Speech-to-Text transcriptions (`"Hey NC"`, `"Hey in C"`, `"Hey insi"`, `"Hey easy"`, `"Hey insight"`), executes multi-step dashboard commands, and speaks concise replies ($\le 35$ words) via browser TTS.
-- **Separated 3-Mode Universal Connector Hub (`UniversalConnectorHub.jsx`)**:
-  - **Mode A (`demo_sandbox`)**: Instant offline-ready Shopping Mall & Retail and Hyderabad Metro Rail sandboxes.
-  - **Mode B (`file_upload`)**: Drag-and-drop CSV/JSON ingestion for POS, ERP, SAP, Tally, and Shopify exports with automatic fuzzy column mapping (`gross_sales` $\leftrightarrow$ `revenue`, `tenant_name` $\leftrightarrow$ `store`, `visitor_count` $\leftrightarrow$ `footfall`).
-  - **Mode C (`api_webhook`)**: Live REST/Webhook feed fetcher (auto-extracting nested arrays like `data.stores`) + **External OpenAPI 3.1 Bridge (`GET /api/connector/openapi.json` & `POST /api/connector/analyze`)** so ChatGPT Custom GPT Actions, Claude, Gemini, or corporate webhooks can query InsightBoard VDB without opening the browser UI.
-- **3D Reference-Matched `insi` Robot Mascot (`InsiPetBot.jsx`)**: Non-verbal expressive 3D white & metallic-blue robot with cognac-brown pedestal armchair, `101` laptop, stack of books, Magician Stick on data import, Quantum AI Core on heavy AI tasks, and Studio Equalizer Deck on audio playback.
-- **Usage & Quotas Zero-Billing Governance (`UsageQuotasPanel.jsx`)**: Live consumption monitoring and `Limit Reached` cutoff protection for Google Gemini API, Supabase Cloud, MongoDB Atlas, and Microsoft Azure.
-
-### `v2.1.0` — Commercial Retail & Shopping Mall Command Center
-- **Renamed to InsightBoard VDB (Visual Dashboard)**: Unified branding across Web, API, Microsoft Store PWA manifest, and Android APK.
-- **Warm Corporate Light & Dark UI**: Replaced the cold, dark-locked interface with a high-contrast, warm corporate slate & sapphire design system supporting both **Light Mode** and **Dark Mode** with tabular numeric alignment (`tabular-nums`).
-- **Shopping Mall & Retail Sales Command Center (`#retail-command-center`)**:
-  - Built-in **Shopping Mall & Retail Sales Flagship Portfolio** dataset (`16` anchor & specialty tenants across `6` mall zones: *Atrium Ground, Level 1 North/South, Level 2 East, Level 3 Food & Cinema, Level 4 Family Zone*).
-  - Automatic calculation of **Total Portfolio Revenue**, **Space Productivity Yield (`₹ / sq.ft`)**, **Footfall-to-Checkout Conversion Funnel**, **Rent-to-Revenue Coverage Ratio**, and **Target Attainment %**.
-  - **Interactive What-If Scenario Simulator**: Real-time sliders for *Mall Footfall Campaign Lift (`-20%` to `+40%`)*, *Checkout Conversion Lift (`-15%` to `+30%`)*, *Promotional Discount Impact (`0%` to `25%`)*, and *Lease Rent Revision (`-15%` to `+20%`)* with live projected revenue delta.
-  - **Zone & Tenant Space Productivity Matrix**: Visual bar chart comparing zone revenue vs. space efficiency (`₹/sq.ft`) and automated managerial action cards (*Underperforming Target Recovery*, *High-Footfall Conversion Gap*, *Rent Coverage Stress Alert*, *Anchor Expansion Signal*).
-- **Lifetime-Free Server AI Summary & Retail Optimization (`/api/ai/summary` & `/api/ai/optimize`)**:
-  - Powered by server-side Google Gemini (`@google/genai`) when `GEMINI_API_KEY` is configured on the host, paired with an **always-on, lifetime-free server-side analytical engine fallback** so every user gets structured executive summaries and 5-point retail optimization plans with **zero personal API keys required**.
-- **Cross-Platform Portable Google Sign-In (`/api/auth/google/url`, `/auth/callback`, `/api/auth/google/portable`)**:
-  - Works seamlessly across Render, Vercel, custom domains, Windows Store PWA, Android APK, and cloud development environments without locking the codebase to a single hosting provider.
-- **Automated Microsoft Store PWA + Android APK CI/CD (`.github/workflows/release-windows-store-and-apk.yml`)**:
-  - Automatically validates the PWA build, compiles a downloadable `.apk` (`InsightBoard-VDB-v2.1.0.apk`), generates/submits the Microsoft Store Partner Center package update, and publishes both artifacts to **GitHub Releases**.
-
-### `v2.0.2-beta.2` — Dual-Dataset Comparison & Release Center
-- **Dual-Dataset Comparison (`#dataset-compare`)**: Upload a secondary CSV or JSON file to compare record count deltas, schema field overlaps, category shifts, and numeric metric differences side-by-side.
-- **Release Center**: In-app version inspector comparing frontend runtime, backend `/api/version`, and Microsoft Store package status.
-- **Microsoft Store PWA Foundation**: Offline fallback (`public/offline.html`), service worker caching (`public/sw.js`), and build verification scripts (`scripts/validate-pwa.mjs`, `scripts/validate-pwa-build.mjs`).
-
-### `v2.0.1.1` — V2 AI Workspace, Multi-Language & Voice Studio
-- **V2 AI Workspace**: Multilingual UI and executive summary generation (*English, Hindi, Telugu, Bengali, Tamil, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, Urdu*).
-- **Gnani Voice Studio**: Server-managed text-to-speech synthesis with browser speech fallback and daily quota tracking.
-- **Multi-Provider AI Hub**: Architecture registry for comparing AI provider capabilities and cost profiles.
-- **Account Report History**: JWT-authenticated report snapshot saving with MongoDB persistence and automatic in-memory fallback when MongoDB is not configured.
-
-### `v1.0.0` — Core Schema-Aware Visual Dashboard
-- **Dynamic CSV & JSON Import**: Automatic detection of numeric metrics, categorical dimensions, and date/month fields from any uploaded file.
-- **6 Synchronized Recharts Panels**: Primary Metric by Category, Time-Series / Category Distribution, Top Categories, Numeric Field Summary, Category Totals, and Record Completeness.
-- **Multi-Format Exports**: One-click export of filtered records to **CSV**, **Multi-Sheet Excel (`.xlsx`)**, and **Landscape A4 PDF + 6 Rendered Charts**.
-- **Hyderabad Metro Reference Preset**: Built-in station dataset with interactive audio announcement playback.
+</div>
 
 ---
 
-## Native MCP Connector (Feature Branch)
+## What is InsightBoard?
 
-InsightBoard VDB is being extended with a native **Model Context Protocol (MCP)** endpoint using Streamable HTTP. The implementation is isolated on `feature/mcp-connector-v3` and is not part of the production release until reviewed and merged.
+InsightBoard VDB is a data-intelligence platform. It accepts structured records, profiles the data, calculates useful metrics, detects quality issues, answers dataset questions and recommends visualisations.
 
-- Endpoint after deployment: `https://YOUR-EXISTING-API-HOST/api/mcp`
-- Initial tools: connector capabilities, analysis of caller-supplied JSON records, and analysis of the built-in public mall sample dataset.
-- Permissions: read-only; no saved-report access, database writes, or external side effects.
-- Cost model: deterministic INSI analytics; no paid AI provider API calls.
-- Limits: 2,500 input records per request and up to 100 returned detail rows.
-- Deployment: reuse the existing Express API service and GitHub-driven deployment; no new hosting service is required.
+Use it in either of two ways:
 
-See [MCP Connector Documentation](docs/MCP_CONNECTOR.md) for transport, data handling, and client setup details.
+- **Visual workspace:** open the website to upload data, explore dashboards, compare datasets and export reports.
+- **AI assistant integration:** connect a compatible MCP client to the remote InsightBoard server. The assistant can call InsightBoard tools during a conversation, so the user does not need to open the website for each analysis.
 
----
+InsightBoard is not a replacement for ChatGPT, Claude, Gemini or Grok. It provides specialist data-analysis tools that a compatible AI assistant can call.
 
-## Local Development & Production Start
+## Choose how to use it
 
-### 1. Install Dependencies
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### For students and everyday users
+
+- Upload or inspect JSON and CSV data.
+- Explore automatically generated charts and KPIs.
+- Check missing values, duplicates and unusual values.
+- Compare datasets and export reports.
+- Ask an AI assistant to analyse a small JSON dataset through the MCP connector, where supported.
+- Use student-oriented examples and prompts.
+
+**Start:** [Open the visual workspace](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/)
+
+</td>
+<td width="50%" valign="top">
+
+### For developers and organisations
+
+- Connect applications through the REST API.
+- Discover API operations through OpenAPI 3.1.
+- Manage API keys and inspect usage.
+- Use the Python SDK or command-line interface.
+- Connect compatible AI clients through MCP.
+- Configure supported AI providers in the AI & Voice Studio.
+
+**Start:** [Open the Developer Portal](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/developers.html)
+
+</td>
+</tr>
+</table>
+
+> **Product direction:** the repository includes a proposed Standard / Corporate mode separation to simplify navigation. The mode-switch redesign is documented in [Product Experience Modes Plan](docs/PRODUCT_EXPERIENCE_MODES_PLAN.md); it should not be mistaken for an already released UI feature.
+
+## AI assistant integration — use InsightBoard without opening its website
+
+InsightBoard exposes a remote **Model Context Protocol (MCP)** server over Streamable HTTP:
+
+```text
+https://insightboard-v2-bsiu.onrender.com/api/mcp
+```
+
+A compatible AI client can connect to this endpoint and discover the available tools. Once connected, a user can provide JSON records in the AI conversation and ask the assistant to invoke InsightBoard's analysis tools.
+
+### Example student dataset
+
+```json
+[
+  { "student_id": "S001", "subject": "Mathematics", "marks": 72, "attendance": 91 },
+  { "student_id": "S002", "subject": "Mathematics", "marks": 48, "attendance": 76 },
+  { "student_id": "S003", "subject": "Science", "marks": 85, "attendance": 94 }
+]
+```
+
+Example prompts:
+
+- "Analyse these student marks and calculate the average by subject."
+- "Identify missing values, duplicates and unusual marks."
+- "Compare attendance with marks. Explain the calculation and limitations."
+- "Recommend charts that would help a teacher understand this dataset."
+- "Which subjects have the lowest average scores? Show the evidence."
+
+### Available MCP tools
+
+| Tool | What it does |
+|---|---|
+| `get_connector_capabilities` | Lists tools, supported inputs, limits and privacy behaviour |
+| `analyze_dataset` | Runs INSI analytics on JSON records supplied in the request |
+| `analyze_sample_mall_dataset` | Analyses the built-in public retail sample |
+| `ask_dataset` | Answers a natural-language dataset question with calculations and evidence |
+| `validate_dataset` | Checks missing values, duplicates, invalid numeric values and outlier candidates |
+| `get_visual_blueprint` | Returns chart recommendations, relationships and descriptive decision splits |
+
+### Important MCP limitations
+
+- MCP is not automatically available in every AI product. Connector support, account eligibility and setup steps vary by client.
+- Users configure the connector once in a supported AI client; they do not need to visit InsightBoard for every analysis.
+- The current MCP endpoint is documented as read-only and unauthenticated. Anyone who knows the endpoint can invoke its tools, subject to service limits.
+- Submitted MCP records are processed in memory by the tools and are not persisted by those tools. Do not send confidential, identifiable or sensitive student information to the public endpoint.
+- Current MCP limits and behaviour are documented in [docs/MCP_CONNECTOR.md](docs/MCP_CONNECTOR.md).
+- The MCP connector is separate from the ten-provider BYOK AI Hub inside the InsightBoard website.
+
+## Product capabilities
+
+| Area | Capabilities |
+|---|---|
+| Visual dashboard | Dynamic JSON/CSV ingestion, schema detection, KPIs, filters, search, charts and record explorer |
+| JSON Visualizer | Inspect JSON structure and view data visually |
+| Universal Connector Hub | Demo datasets, file ingestion, schema mapping and connector workflows |
+| INSI operator | Natural-language commands, voice interaction and dashboard automation |
+| Intelligence Engine | Dataset profiling, numeric statistics, IQR outlier candidates, Pearson correlations, data-quality checks and descriptive decision splits |
+| AI & Voice Studio | AI summaries, multilingual experience, voice tools and provider configuration |
+| AI provider hub | Ten BYOK providers plus keyless/local engine options, subject to each provider's availability and terms |
+| Dataset comparison | Compare record counts, schemas, numeric metrics and category distributions |
+| Reports and exports | CSV, Excel and PDF exports |
+| Developer platform | REST API, OpenAPI 3.1, API key management, usage metrics, Python SDK and CLI |
+| MCP integration | Remote AI-tool interface for compatible assistants |
+| PWA / mobile packaging | PWA support and repository workflows for Windows/Android packaging |
+
+### Ten BYOK AI providers
+
+The AI Provider Hub contains integrations for:
+
+1. OpenAI
+2. Anthropic Claude
+3. Google Gemini
+4. xAI Grok
+5. Mistral AI
+6. DeepSeek
+7. Groq
+8. Cohere
+9. OpenRouter
+10. Together AI
+
+BYOK means **Bring Your Own Key**: the user supplies a provider credential for that provider's service. A provider API key is different from an InsightBoard developer API key. Never place either credential in public frontend code or commit it to Git.
+
+The hub also lists keyless and browser-local engine options. Actual availability, limits and pricing are controlled by the relevant provider or runtime; verify before relying on a specific option.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    U[User] --> W[InsightBoard visual workspace]
+    U --> A[Compatible AI assistant]
+    A --> M[Remote MCP server]
+    D[Developer application] --> R[REST API]
+    W --> E[INSI and Intelligence Engine]
+    M --> E
+    R --> E
+    E --> O[Structured results and evidence]
+    O --> W
+    O --> A
+    O --> D
+    W --> X[Charts, tables and exports]
+```
+
+**Core principle:** the analytics engine is shared. The website, REST API and MCP server are different ways to access the same data-intelligence capabilities.
+
+## REST API and OpenAPI
+
+- **Developer Portal:** [API keys and usage dashboard](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/developers.html)
+- **Developer Guide:** [Quick start, endpoints, authentication and limits](public/developer-guide.md)
+- **OpenAPI 3.1:** [Machine-readable API specification](public/openapi.yaml)
+- **CLI Guide:** [Command-line usage](docs/CLI_GUIDE.md)
+- **Python SDK:** [Python usage and examples](docs/PYTHON_SDK.md)
+
+The public sandbox can be tried without an account and has restricted limits. Account-linked API key creation and management require signing in to the Developer Portal. The website is the key-management interface; the REST API itself is served by the backend.
+
+## Intelligence Engine
+
+The deterministic analytics engine provides:
+
+- Dataset profiling and numeric summaries.
+- Missing-value and duplicate checks.
+- IQR-based outlier candidates.
+- Pearson numeric correlations.
+- Natural-language question answering with calculation, source columns, assumptions and evidence.
+- Chart specifications and descriptive decision splits.
+
+Interfaces:
+
+- Website: AI & Voice Studio → Intelligence Engine.
+- REST: `POST /api/intelligence/analyze` and `POST /api/intelligence/ask`.
+- Developer REST API: `/api/v1/intelligence/*` (API key required).
+- MCP: `/api/mcp`.
+- Python: `from python_backend.insightboard import analyze, ask`.
+- CLI: `python -m python_backend.cli ./dataset.csv`.
+
+**Interpretation limits:** correlation does not establish causation. The quality score is heuristic. A descriptive decision split is not a validated predictive model. The engine does not replace professional judgement.
+
+## Run locally
+
+### Requirements
+
+- Node.js 22 or newer.
+- npm.
+- Python 3 for Python backend checks and SDK/CLI workflows.
+
+### Install and start
+
 ```bash
+git clone https://github.com/Dipayanhaldar/insightboard-dual-dataset.git
+cd insightboard-dual-dataset
 npm install
-```
-
-### 2. Configure Environment (Optional — Works Out-of-the-Box Without Secrets)
-Copy `.env.example` to `.env`. All variables are optional; the server automatically provides portable in-memory persistence, lifetime-free analytical AI fallback, and portable Google SSO when external credentials are omitted:
-```bash
-cp .env.example .env
-```
-
-### 3. Run Full-Stack Server (Express API + Vite Frontend on Port 3000)
-```bash
 npm run dev
 ```
 
-### 4. Run Validation & Unit Tests
+The Express server serves the application and API. Review `.env.example` and `server/.env.example` for optional configuration. Do not commit local `.env` files or credentials.
+
+### Validate
+
 ```bash
-npm run check:pwa
+npm run check:server
+npm run check:python
 npm test
 npm run build
+npm run check:pwa
 npm run check:pwa:build
 ```
 
+## Repository map
+
+| Path | Purpose |
+|---|---|
+| `src/main.jsx` | Main dashboard shell and navigation |
+| `src/JsonVisualizer.jsx` | JSON visualizer |
+| `src/v2/` | Workspace modules, provider hub, connector hub and INSI operator |
+| `src/intelligence/engine.js` | Deterministic intelligence engine |
+| `server/index.js` | Express API, authentication, REST and MCP transport |
+| `server/mcpServer.js` | MCP tool definitions |
+| `python_backend/` | Python SDK, CLI and analysis helpers |
+| `public/developers.html` | Developer Portal |
+| `public/openapi.yaml` | OpenAPI specification |
+| `docs/` | Architecture, setup and product documentation |
+
+## Product roadmap
+
+The next product-design focus is to make the experience simpler without removing capability:
+
+- **Standard mode:** dashboard, upload/paste JSON, student-friendly analysis, visualisations and exports.
+- **Corporate mode:** MCP/REST integrations, provider configuration, API keys, usage, quotas and governance.
+- A visible mode switch should preserve the active dataset and be accessible on desktop and mobile.
+- AI-client-specific MCP setup instructions should be tested and maintained separately.
+- Student-focused MCP prompts and sample JSON should make the external-assistant workflow easy to understand.
+
+See the detailed [Standard / Corporate Experience Plan](docs/PRODUCT_EXPERIENCE_MODES_PLAN.md).
+
+## Security and privacy
+
+- Never commit API keys, passwords, tokens, database connection strings or private datasets.
+- Use server-side environment variables for production secrets.
+- The public MCP connector is currently read-only and unauthenticated; do not send confidential or identifiable records.
+- Use account API keys for authenticated developer REST access. Keys are displayed once and stored as hashes.
+- Review [SECURITY.md](SECURITY.md) before reporting a vulnerability.
+- Read the current endpoint limits and data-handling details in the relevant API and MCP documentation.
+
+## Project links
+
+<div align="center">
+
+[**Live Workspace**](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/) ·
+[**Developer Portal**](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/developers.html) ·
+[**MCP Guide**](docs/MCP_CONNECTOR.md) ·
+[**OpenAPI Spec**](public/openapi.yaml) ·
+[**Product Plan**](docs/PRODUCT_EXPERIENCE_MODES_PLAN.md) ·
+[**Issue Tracker**](https://github.com/Dipayanhaldar/insightboard-dual-dataset/issues)
+
+</div>
+
 ---
 
-## Automated Microsoft Store & Android APK Release Pipeline
-
-The workflow `.github/workflows/release-windows-store-and-apk.yml` runs automatically on pushes to `main`, version tags (`v*`), or manual dispatch (`workflow_dispatch`):
-
-1. **Web & PWA Verification (`validate-and-build-web`)**: Verifies that `package.json` and `public/release-info.json` share the exact same version (`2.1.0`), runs unit tests, builds `dist/`, and validates offline service worker assets.
-2. **Android APK Packaging (`build-android-apk`)**: Wraps the production `dist/` bundle using Capacitor Android + Gradle and outputs `InsightBoard-VDB-v2.1.0.apk`.
-3. **Microsoft Store Auto-Update (`microsoft-store-update`)**: Generates `windows-store-package-config-v2.1.0.json` and—when Microsoft Partner Center credentials (`MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`, `MSSTORE_SELLER_ID`) are configured in GitHub Secrets—automatically packages and publishes the update to Microsoft Store (`9N20PQ3BJRSG`).
-4. **GitHub Release Publishing (`publish-github-release`)**: Creates a tagged GitHub Release with release notes, the installable `.apk`, and the Windows Store submission manifest attached.
-
----
-
-## Future Monetization Readiness
-
-InsightBoard VDB `v2.1.0` is structured so future commercial tiers (such as multi-mall portfolio benchmarking, automated tenant billing exports, scheduled WhatsApp/Email executive digests, or enterprise SSO) can be toggled cleanly via user account roles in `/api/auth/*` without breaking the lifetime-free core analytics workflow.
-
-## InsightBoard Intelligence Engine (multi-channel)
-
-InsightBoard now includes a deterministic intelligence core for natural-language dataset questions, explainable calculations, data-quality validation, relationship analysis, chart recommendations and descriptive decision splits.
-
-- **Website:** V2 Studio → Intelligence Engine.
-- **REST:** `POST /api/intelligence/analyze` and `POST /api/intelligence/ask`.
-- **MCP:** Streamable HTTP at `/api/mcp`; tools include `ask_dataset`, `validate_dataset` and `get_visual_blueprint` alongside existing tools.
-- **Python SDK:** `from python_backend.insightboard import analyze, ask`.
-- **CLI:** `python -m python_backend.cli ./dataset.csv` (also JSON, TSV and XLSX; install `openpyxl` for XLSX).
-- **Architecture and limits:** see [docs/INTELLIGENCE_ENGINE.md](docs/INTELLIGENCE_ENGINE.md).
-
-The analysis API processes caller-supplied records in memory and does not persist them. MongoDB currently backs application accounts/reports; arbitrary SQL and third-party database browsing are not enabled in this release. Correlation is not causation, the quality score is heuristic, and the decision split is descriptive rather than a validated predictive model.
-
-
-## Developer Platform
-
-InsightBoard is API-first for integrations, with a visual website, CLI, Python SDK and MCP access.
-
-- **Developer portal:** [Open the API key and usage dashboard](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/developers.html)
-- **Developer guide:** [Quick start, endpoints, authentication and limits](public/developer-guide.md)
-- **OpenAPI 3.1 specification:** [public/openapi.yaml](public/openapi.yaml)
-- **CLI guide:** [docs/CLI_GUIDE.md](docs/CLI_GUIDE.md)
-- **Python SDK guide:** [docs/PYTHON_SDK.md](docs/PYTHON_SDK.md)
-
-Start without a key using the public sandbox endpoints under `/api/v1/sandbox`. Create an account API key in the developer portal before using `/api/v1/intelligence`. Keys are displayed only once and stored as SHA-256 hashes. Never commit credentials or expose them in browser code.
+<div align="center">
+<sub>InsightBoard VDB — structured data in, explainable intelligence out.</sub>
+</div>
