@@ -15,6 +15,7 @@ import { GoogleGenAI, Modality } from '@google/genai';
 import { WebSocketServer } from 'ws';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createInsiMcpServer } from './mcpServer.js';
+import { analyzeDataset, askDataset } from '../src/intelligence/engine.js';
 import { sendPasswordResetEmail } from './mailer.js';
 import {
   executeInsiCommand,
@@ -1935,6 +1936,28 @@ app.delete('/api/reports', requireDatabase, requireAuth, asyncRoute(async (req, 
   const result = await Report.deleteMany({ userId: req.auth.sub });
   return res.json({ deletedCount: result.deletedCount || 0 });
 }));
+
+
+// Stateless deterministic intelligence API. Submitted rows are analyzed in memory only.
+const intelligenceLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false });
+app.post('/api/intelligence/analyze', intelligenceLimiter, (req, res) => {
+  try {
+    const result = analyzeDataset({ records: req.body?.records, datasetName: req.body?.datasetName });
+    res.set('Cache-Control', 'no-store');
+    return res.json(result);
+  } catch (error) {
+    return res.status(400).json({ error: error.message || 'Dataset analysis failed.' });
+  }
+});
+app.post('/api/intelligence/ask', intelligenceLimiter, (req, res) => {
+  try {
+    const result = askDataset({ records: req.body?.records, datasetName: req.body?.datasetName, question: req.body?.question });
+    res.set('Cache-Control', 'no-store');
+    return res.json(result);
+  } catch (error) {
+    return res.status(400).json({ error: error.message || 'Dataset question failed.' });
+  }
+});
 
 // Public, stateless MCP endpoint. Tools are deliberately read-only and never access persistence.
 const mcpLimiter = rateLimit({
