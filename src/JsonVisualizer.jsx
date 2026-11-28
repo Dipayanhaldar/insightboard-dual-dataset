@@ -52,7 +52,8 @@ function buildJsonGraph(rootValue) {
       : value !== null && typeof value === 'object' ? Object.entries(value) : [];
     const childResults = [];
     entries.forEach(([childKey, childValue]) => {
-      const childPath = path ? path + '.' + childKey : childKey;
+      const safeKey = String(childKey).replace(/~/g, '~0').replace(/\//g, '~1');
+      const childPath = path + '/' + safeKey;
       childResults.push(visit(childValue, childKey, childPath, depth + 1, id));
     });
 
