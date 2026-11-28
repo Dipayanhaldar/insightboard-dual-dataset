@@ -140,7 +140,7 @@ The analysis API processes caller-supplied records in memory and does not persis
 
 InsightBoard is API-first for integrations, with a visual website, CLI, Python SDK and MCP access.
 
-- **Developer portal:** [Open the API key and usage dashboard](https://insightboard-dual-dataset.vercel.app/developers.html)
+- **Developer portal:** [Open the API key and usage dashboard](public/developers.html)
 - **Developer guide:** [Quick start, endpoints, authentication and limits](public/developer-guide.md)
 - **OpenAPI 3.1 specification:** [public/openapi.yaml](public/openapi.yaml)
 - **CLI guide:** [docs/CLI_GUIDE.md](docs/CLI_GUIDE.md)
