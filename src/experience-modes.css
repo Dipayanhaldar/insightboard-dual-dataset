@@ -63,3 +63,16 @@
   .experience-standard .obs-content,
   .experience-corporate .obs-content{animation:none}
 }
+
+.obs-account-quick-link{
+  min-height:32px;
+  padding:6px 10px;
+  border-radius:999px;
+  white-space:nowrap;
+  font-weight:700;
+}
+.obs-account-quick-link span{font-size:11px}
+@media(max-width:430px){
+  .obs-mobile-header-actions .obs-account-quick-link{min-height:30px;padding:5px 8px}
+  .obs-mobile-header-actions .obs-account-quick-link span{font-size:10px}
+}
