@@ -21,6 +21,7 @@ import UsageQuotasPanel from './v2/UsageQuotasPanel.jsx';
 import UniversalConnectorHub, { exportProcessedDataFile } from './v2/UniversalConnectorHub.jsx';
 import InsiPetBot from './v2/InsiPetBot.jsx';
 import SidebarStatusPanel from './v2/SidebarStatusPanel.jsx';
+import JsonVisualizer from './JsonVisualizer.jsx';
 import {
  createMetroAnnouncementController,
  shouldTriggerMetroAnnouncement
@@ -661,6 +662,7 @@ function App(){
    compare: 'REPORTS & COMPARE',
    quotas: 'SETTINGS & QUOTAS',
    help: 'HELP & SUPPORT',
+   json: 'JSON STRUCTURE VISUALIZER',
    all: 'ALL MODULES EXPANDED'
   };
   return map[activeTab] || 'WORKSPACE OVERVIEW';
@@ -743,7 +745,8 @@ function App(){
   { id: 'connector', label: 'Datasets & INSI', icon: Database, testId: 'tab-universal-connector' },
   { id: 'intelligence', label: 'Explore & Retail', icon: Compass },
   { id: 'studio', label: 'AI & Voice Studio', icon: Sparkles },
-  { id: 'compare', label: 'Compare & Reports', icon: GitCompareArrows }
+  { id: 'compare', label: 'Compare & Reports', icon: GitCompareArrows },
+  { id: 'json', label: 'JSON Visualizer', icon: Database }
  ];
 
  const chartProps={margin:{top:8,right:12,left:0,bottom:4}};
@@ -943,6 +946,8 @@ function App(){
       </button>
      </div>
     </div>
+
+    {activeTab === 'json' ? <JsonVisualizer /> : <>
 
     {/* Editorial Display Headline */}
     <section className="obs-hero">
@@ -1797,6 +1802,8 @@ function App(){
       </button>
      </div>
     </section>
+
+    </>}
 
     {/* Editorial Footer */}
     <footer className="app-footer">
