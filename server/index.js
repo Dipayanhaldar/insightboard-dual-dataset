@@ -8,19 +8,21 @@ import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import { randomUUID, createHash } from 'node:crypto';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { spawn, execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { GoogleGenAI, Modality } from '@google/genai';
 import { WebSocketServer } from 'ws';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { createInsiMcpServer } from './mcpServer.js';
+import { sendPasswordResetEmail } from './mailer.js';
 import {
   executeInsiCommand,
   buildExternalConnectorOpenApiSpec,
   extractConnectorRecords
 } from '../src/v2/insiOperatorEngine.js';
 
+dotenv.config();
 dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.env') });
 
 const app = express();
@@ -231,6 +233,14 @@ const reportSchema = new mongoose.Schema({
 reportSchema.index({ userId: 1, createdAt: -1 });
 const User = mongoose.models.User || mongoose.model('User', userSchema);
 const Report = mongoose.models.Report || mongoose.model('Report', reportSchema);
+const passwordResetTokenSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  email: { type: String, required: true, lowercase: true, trim: true, maxlength: 254 },
+  tokenHash: { type: String, required: true, unique: true, index: true },
+  expiresAt: { type: Date, required: true, index: { expires: 0 } },
+  usedAt: { type: Date, default: null }
+}, { timestamps: true });
+const PasswordResetToken = mongoose.models.PasswordResetToken || mongoose.model('PasswordResetToken', passwordResetTokenSchema);
 
 const asyncRoute = handler => (req, res, next) =>
   Promise.resolve(handler(req, res, next)).catch(next);
@@ -286,6 +296,7 @@ async function ensureDatabaseConnection() {
 const memoryUsers = new Map(); // email -> { _id, email, passwordHash, createdAt }
 const memoryUsersById = new Map(); // _id -> user
 const memoryReports = new Map(); // userId -> Array<report>
+const memoryResetTokens = new Map(); // tokenHash -> { userId, email, tokenHash, expiresAt, usedAt }
 
 const requireDatabase = asyncRoute(async (req, res, next) => {
   if (!databaseReady() && MONGODB_URI) await ensureDatabaseConnection();
@@ -1539,6 +1550,177 @@ app.post('/api/auth/login', authLimiter, requireDatabase, asyncRoute(async (req,
   return res.json({
     token: makeToken(user),
     user: { id: user._id.toString(), email: user.email }
+  });
+}));
+
+const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
+const RESET_TOKEN_HEX_RE = /^[a-f0-9]{64}$/i;
+
+function resolveSafeAppOrigin(req) {
+  const configured = (process.env.APP_URL || '').trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.origin;
+      }
+    } catch {}
+  }
+  const host = String(req.get('host') || '').trim();
+  if (/^[a-z0-9.-]+(?::\d{1,5})?$/i.test(host)) {
+    const proto = req.protocol === 'https' ? 'https' : 'http';
+    return `${proto}://${host}`;
+  }
+  return `http://localhost:${PORT}`;
+}
+
+function maskEmailAddress(email) {
+  const [local = '', domain = ''] = String(email || '').split('@');
+  if (!local || !domain) return '***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
+
+function hashResetToken(rawToken) {
+  return createHash('sha256').update(String(rawToken)).digest('hex');
+}
+
+app.post('/api/auth/forgot-password', authLimiter, requireDatabase, asyncRoute(async (req, res) => {
+  const email = safeText(req.body?.email, 254).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Enter a valid email address.' });
+  }
+
+  const genericResponse = {
+    ok: true,
+    message: 'If an account exists for that email, a password reset link has been sent.'
+  };
+
+  const user = req.useMemoryStore
+    ? memoryUsers.get(email)
+    : await User.findOne({ email }).select('_id email');
+
+  if (!user) {
+    return res.status(200).json(genericResponse);
+  }
+
+  const rawToken = randomBytes(32).toString('hex');
+  const tokenHash = hashResetToken(rawToken);
+  const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+
+  if (req.useMemoryStore) {
+    for (const [key, entry] of memoryResetTokens.entries()) {
+      if (String(entry.userId) === String(user._id) || entry.expiresAt.getTime() <= Date.now()) {
+        memoryResetTokens.delete(key);
+      }
+    }
+    memoryResetTokens.set(tokenHash, {
+      userId: user._id.toString(),
+      email: user.email,
+      tokenHash,
+      expiresAt,
+      usedAt: null
+    });
+  } else {
+    await PasswordResetToken.deleteMany({ userId: user._id });
+    await PasswordResetToken.create({
+      userId: user._id,
+      email: user.email,
+      tokenHash,
+      expiresAt,
+      usedAt: null
+    });
+  }
+
+  const resetUrl = `${resolveSafeAppOrigin(req)}/reset-password?token=${rawToken}`;
+  try {
+    await sendPasswordResetEmail({
+      to: user.email,
+      resetUrl,
+      expiresMinutes: 15
+    });
+  } catch (mailError) {
+    console.error('[Auth Mailer] Failed to dispatch password reset email:', mailError?.message || mailError);
+  }
+
+  return res.status(200).json(genericResponse);
+}));
+
+app.get('/api/auth/reset-password/verify', authLimiter, requireDatabase, asyncRoute(async (req, res) => {
+  const rawToken = safeText(req.query?.token, 128);
+  if (!RESET_TOKEN_HEX_RE.test(rawToken)) {
+    return res.status(400).json({ valid: false, error: 'This password reset link is invalid or has expired.' });
+  }
+  const tokenHash = hashResetToken(rawToken);
+  const record = req.useMemoryStore
+    ? memoryResetTokens.get(tokenHash)
+    : await PasswordResetToken.findOne({ tokenHash }).lean();
+
+  if (!record || record.usedAt || new Date(record.expiresAt).getTime() <= Date.now()) {
+    return res.status(400).json({ valid: false, error: 'This password reset link is invalid or has expired.' });
+  }
+
+  return res.json({
+    valid: true,
+    emailMasked: maskEmailAddress(record.email)
+  });
+}));
+
+app.post('/api/auth/reset-password', authLimiter, requireDatabase, asyncRoute(async (req, res) => {
+  const rawToken = safeText(req.body?.token, 128);
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!RESET_TOKEN_HEX_RE.test(rawToken)) {
+    return res.status(400).json({ error: 'This password reset link is invalid or has expired.' });
+  }
+  if (newPassword.length < 10 || newPassword.length > 128) {
+    return res.status(400).json({ error: 'New password must be 10–128 characters long.' });
+  }
+
+  const tokenHash = hashResetToken(rawToken);
+  const now = new Date();
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+
+  if (req.useMemoryStore) {
+    const record = memoryResetTokens.get(tokenHash);
+    if (!record || record.usedAt || record.expiresAt.getTime() <= now.getTime()) {
+      return res.status(400).json({ error: 'This password reset link is invalid or has expired.' });
+    }
+    const user = memoryUsersById.get(String(record.userId)) || memoryUsers.get(record.email);
+    if (!user) {
+      return res.status(400).json({ error: 'Account could not be found for this reset link.' });
+    }
+    user.passwordHash = passwordHash;
+    record.usedAt = now;
+    for (const [key, entry] of memoryResetTokens.entries()) {
+      if (String(entry.userId) === String(record.userId)) {
+        memoryResetTokens.delete(key);
+      }
+    }
+    return res.json({
+      ok: true,
+      message: 'Your password has been updated. Sign in with your new password.'
+    });
+  }
+
+  const record = await PasswordResetToken.findOneAndUpdate(
+    { tokenHash, usedAt: null, expiresAt: { $gt: now } },
+    { $set: { usedAt: now } },
+    { new: true }
+  );
+  if (!record) {
+    return res.status(400).json({ error: 'This password reset link is invalid or has expired.' });
+  }
+
+  const updated = await User.updateOne({ _id: record.userId }, { $set: { passwordHash } });
+  if (!updated.matchedCount) {
+    return res.status(400).json({ error: 'Account could not be found for this reset link.' });
+  }
+  await PasswordResetToken.deleteMany({ userId: record.userId, _id: { $ne: record._id } });
+
+  return res.json({
+    ok: true,
+    message: 'Your password has been updated. Sign in with your new password.'
   });
 }));
 

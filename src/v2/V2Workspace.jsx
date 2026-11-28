@@ -198,7 +198,11 @@ export default function V2Workspace({
   rows,
   fields,
   numericFields,
-  datasetName = ''
+  datasetName = '',
+  initialAuthMode = 'login',
+  initialStudioTab = 'python_search',
+  studioFocusSeq = 0,
+  onAccountChange
 }) {
   const [uiLanguage, setUiLanguage] = useState('en');
   const [summaryLanguage, setSummaryLanguage] = useState('en');
@@ -211,12 +215,34 @@ export default function V2Workspace({
     try { return sessionStorage.getItem('insightboard-api-token') || ''; } catch { return ''; }
   });
   const [account, setAccount] = useState(null);
-  const [authMode, setAuthMode] = useState('login');
+  const [authMode, setAuthMode] = useState(initialAuthMode || 'login');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [reportsBusy, setReportsBusy] = useState(false);
   const [reportSaveBusy, setReportSaveBusy] = useState(false);
+  const [studioTab, setStudioTab] = useState(() =>
+    initialAuthMode === 'forgot' ? 'summary_cloud' : (initialStudioTab || 'python_search')
+  );
+
+  useEffect(() => {
+    if (initialAuthMode === 'forgot' || initialAuthMode === 'login' || initialAuthMode === 'register') {
+      setAuthMode(initialAuthMode);
+      setResetSent(false);
+    }
+    if (initialAuthMode === 'forgot') {
+      setStudioTab('summary_cloud');
+    } else if (initialStudioTab) {
+      setStudioTab(initialStudioTab);
+    }
+  }, [initialAuthMode, initialStudioTab, studioFocusSeq]);
+
+  useEffect(() => {
+    if (typeof onAccountChange === 'function') {
+      onAccountChange(account);
+    }
+  }, [account, onAccountChange]);
 
   // Personal Gemini API Key (BYOK) controls — unlocked after Sign-In
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
@@ -287,6 +313,33 @@ export default function V2Workspace({
     event.preventDefault();
     playButtonClick();
     const email = authEmail.trim().toLowerCase();
+
+    if (authMode === 'forgot') {
+      if (!email) {
+        setMessage('Enter the email address associated with your account.');
+        return;
+      }
+      setAuthBusy(true);
+      setMessage('');
+      setResetSent(false);
+      try {
+        const response = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not process password reset request.');
+        setResetSent(true);
+        setMessage(data.message || 'If an account exists for that email, a password reset link has been sent.');
+      } catch (error) {
+        setMessage(error?.message || 'Could not send reset email. Try again.');
+      } finally {
+        setAuthBusy(false);
+      }
+      return;
+    }
+
     if (!email || !authPassword) {
       setMessage('Enter your email address and password.');
       return;
@@ -485,7 +538,6 @@ export default function V2Workspace({
   }
 
 
-  const [studioTab, setStudioTab] = useState('python_search');
   function exportSnapshot(item) {
     playButtonClick();
     downloadText(JSON.stringify(item.snapshot, null, 2), 'insightboard-snapshot.json');
@@ -548,7 +600,7 @@ export default function V2Workspace({
               setStudioTab('summary_cloud');
             }}
           >
-            <Sparkles size={14} /> <span>Gemini Summary</span>
+            <Sparkles size={14} /> <span>Account &amp; Gemini Summary</span>
           </button>
           <button
             type="button"
@@ -636,24 +688,74 @@ export default function V2Workspace({
                   </div>
                 </div>
               ) : (
-                <form onSubmit={submitAuth} style={{ display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'center', height: '100%' }}>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" className={authMode === 'login' ? 'v2-button primary btn-3d' : 'v2-button secondary btn-3d'} onClick={() => setAuthMode('login')}>Sign in</button>
-                    <button type="button" className={authMode === 'register' ? 'v2-button primary btn-3d' : 'v2-button secondary btn-3d'} onClick={() => setAuthMode('register')}>Create account</button>
-                  </div>
-                  <label className="v2-field">
-                    <span>Email address</span>
-                    <input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" required maxLength={254} />
-                  </label>
-                  <label className="v2-field">
-                    <span>Password {authMode === 'register' ? '(10–128 characters)' : ''}</span>
-                    <input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder="Enter your password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} required minLength={authMode === 'register' ? 10 : 1} maxLength={128} />
-                  </label>
-                  <button type="submit" className="v2-button primary btn-3d" disabled={authBusy}>
-                    {authBusy ? <RefreshCw size={15} className="v2-spin" /> : authMode === 'register' ? <Mail size={15} /> : <LogIn size={15} />}
-                    {authBusy ? 'Please wait…' : authMode === 'register' ? 'Create email account' : 'Sign in with email'}
-                  </button>
-                  <small className="v2-muted">Email and password only. Google sign-in is not offered.</small>
+                <form className="v2-auth-form" onSubmit={submitAuth} style={{ display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'center', height: '100%' }}>
+                  {authMode === 'forgot' ? (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <strong style={{ fontSize: 14 }}>Reset your password</strong>
+                        <button
+                          type="button"
+                          className="v2-text-button"
+                          onClick={() => { setAuthMode('login'); setResetSent(false); setMessage(''); }}
+                        >
+                          Back to sign in
+                        </button>
+                      </div>
+                      <label className="v2-field">
+                        <span>Account email address</span>
+                        <input
+                          type="email"
+                          value={authEmail}
+                          onChange={event => setAuthEmail(event.target.value)}
+                          placeholder="you@example.com"
+                          autoComplete="email"
+                          required
+                          maxLength={254}
+                        />
+                      </label>
+                      <button type="submit" className="v2-button primary btn-3d" disabled={authBusy} data-testid="send-reset-link-btn">
+                        {authBusy ? <RefreshCw size={15} className="v2-spin" /> : <Mail size={15} />}
+                        {authBusy ? 'Sending link…' : 'Send password reset link'}
+                      </button>
+                      <small className="v2-muted">
+                        {resetSent
+                          ? 'Check your inbox for a single-use reset link (valid for 15 minutes).'
+                          : 'We will email a secure single-use reset link to your registered address.'}
+                      </small>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button type="button" className={authMode === 'login' ? 'v2-button primary btn-3d' : 'v2-button secondary btn-3d'} onClick={() => { setAuthMode('login'); setMessage(''); }}>Sign in</button>
+                        <button type="button" className={authMode === 'register' ? 'v2-button primary btn-3d' : 'v2-button secondary btn-3d'} onClick={() => { setAuthMode('register'); setMessage(''); }}>Create account</button>
+                      </div>
+                      <label className="v2-field">
+                        <span>Email address</span>
+                        <input type="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" required maxLength={254} />
+                      </label>
+                      <label className="v2-field">
+                        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <span>Password {authMode === 'register' ? '(10–128 characters)' : ''}</span>
+                          {authMode === 'login' && (
+                            <button
+                              type="button"
+                              className="v2-text-button obs-forgot-link"
+                              data-testid="forgot-password-link"
+                              onClick={() => { playButtonClick(); setAuthMode('forgot'); setResetSent(false); setMessage(''); }}
+                            >
+                              Forgot password?
+                            </button>
+                          )}
+                        </span>
+                        <input type="password" value={authPassword} onChange={event => setAuthPassword(event.target.value)} placeholder="Enter your password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} required minLength={authMode === 'register' ? 10 : 1} maxLength={128} />
+                      </label>
+                      <button type="submit" className="v2-button primary btn-3d" disabled={authBusy}>
+                        {authBusy ? <RefreshCw size={15} className="v2-spin" /> : authMode === 'register' ? <Mail size={15} /> : <LogIn size={15} />}
+                        {authBusy ? 'Please wait…' : authMode === 'register' ? 'Create email account' : 'Sign in with email'}
+                      </button>
+                      <small className="v2-muted">Email and password only. Google sign-in is not offered.</small>
+                    </>
+                  )}
                 </form>
               )}
             </div>

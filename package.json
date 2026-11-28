@@ -13,6 +13,7 @@
     "check:python": "python3 -m py_compile python_backend/app.py",
     "lint": "node --check server/index.js",
     "test": "node --test server/*.test.js src/v2/*.test.js",
+    "test:email-e2e": "node --test tests/password-reset.test.js",
     "check:pwa": "node scripts/validate-pwa.mjs",
     "check:pwa:build": "node scripts/validate-pwa-build.mjs"
   },
@@ -31,6 +32,7 @@
     "jspdf-autotable": "^5.0.2",
     "lucide-react": "^0.468.0",
     "mongoose": "^8.9.5",
+    "nodemailer": "^10.6.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^2.15.0",
