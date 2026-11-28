@@ -16,7 +16,6 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![MCP](https://img.shields.io/badge/AI_Connector-MCP-6C5CE7)](docs/MCP_CONNECTOR.md)
 [![OpenAPI](https://img.shields.io/badge/API-OpenAPI_3.1-85EA2D?logo=swagger&logoColor=black)](public/openapi.yaml)
-[![License](https://img.shields.io/badge/License-See_repository-lightgrey)](LICENSE)
 
 [**Open InsightBoard**](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/) ·
 [**Try Developer Sandbox**](https://insightboard-dual-dataset-dipayan-haldar.vercel.app/developers.html#sandbox) ·
