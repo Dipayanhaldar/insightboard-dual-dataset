@@ -70,7 +70,10 @@ test('MCP tools list contains only read-only analytics tools', async () => {
   assert.deepEqual(names, [
     'get_connector_capabilities',
     'analyze_dataset',
-    'analyze_sample_mall_dataset'
+    'analyze_sample_mall_dataset',
+    'ask_dataset',
+    'validate_dataset',
+    'get_visual_blueprint'
   ]);
   for (const tool of body.result.tools) {
     assert.equal(tool.annotations.readOnlyHint, true);
