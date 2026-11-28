@@ -1940,7 +1940,9 @@ app.delete('/api/reports', requireDatabase, requireAuth, asyncRoute(async (req, 
 
 // Stateless deterministic intelligence API. Submitted rows are analyzed in memory only.
 const intelligenceLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false });
+app.options('/api/intelligence/:action', (req, res) => { res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Methods', 'POST, OPTIONS'); res.set('Access-Control-Allow-Headers', 'Content-Type'); return res.status(204).end(); });
 app.post('/api/intelligence/analyze', intelligenceLimiter, (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
   try {
     const result = analyzeDataset({ records: req.body?.records, datasetName: req.body?.datasetName });
     res.set('Cache-Control', 'no-store');
@@ -1950,6 +1952,7 @@ app.post('/api/intelligence/analyze', intelligenceLimiter, (req, res) => {
   }
 });
 app.post('/api/intelligence/ask', intelligenceLimiter, (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
   try {
     const result = askDataset({ records: req.body?.records, datasetName: req.body?.datasetName, question: req.body?.question });
     res.set('Cache-Control', 'no-store');
