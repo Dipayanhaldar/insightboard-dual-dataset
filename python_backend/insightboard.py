@@ -36,7 +36,29 @@ def analyze(records, dataset_name="Python dataset", max_rows=10000):
     if numeric_fields: visuals.append({"type":"histogram","x":numeric_fields[0],"title":"Numeric distribution"})
     if categorical_fields: visuals.append({"type":"bar","x":categorical_fields[0],"title":"Category frequency"})
     if len(numeric_fields)>1: visuals.append({"type":"scatter","x":numeric_fields[0],"y":numeric_fields[1],"title":"Numeric relationship"})
-    return {"ok":True,"engine":"InsightBoard Python SDK","dataset":{"name":dataset_name,"rowCount":len(rows),"totalRows":len(records),"columns":fields},"profile":{"fields":profile,"numericFields":numeric_fields,"categoricalFields":categorical_fields},"quality":{"score":score,"grade":"high" if score>=95 else "moderate" if score>=80 else "low","rowsScanned":len(rows),"columnsScanned":len(fields),"missingCells":missing,"duplicateRows":duplicates,"invalidNumericValues":invalid,"issues":[{"type":k,"count":v} for k,v in (("missing",missing),("duplicates",duplicates),("invalid_numeric",invalid)) if v]},"numericStats":metrics,"relationships":[],"anomalies":anomalies[:100],"visualizations":visuals,"decisionTree":{"available":False,"reason":"Decision-tree view is currently available in the Node intelligence engine."},"evidence":{"rowLimit":max_rows,"rowsAnalyzed":len(rows),"truncated":len(records)>max_rows,"method":"Deterministic Python standard-library statistics."}}
+    relationships=[]
+    for i, source in enumerate(numeric_fields):
+        for target in numeric_fields[i+1:]:
+            pairs=[(_number(row.get(source)),_number(row.get(target))) for row in rows]
+            pairs=[pair for pair in pairs if pair[0] is not None and pair[1] is not None]
+            if len(pairs)<3: continue
+            xs=[pair[0] for pair in pairs]; ys=[pair[1] for pair in pairs]
+            try: correlation=round(statistics.correlation(xs,ys),4)
+            except (statistics.StatisticsError,ZeroDivisionError): continue
+            relationships.append({"source":source,"target":target,"correlation":correlation,"sampleSize":len(pairs),"strength":"strong" if abs(correlation)>=.7 else "moderate" if abs(correlation)>=.4 else "weak"})
+    relationships.sort(key=lambda item:abs(item["correlation"]),reverse=True)
+    target_field=numeric_fields[0] if numeric_fields else None
+    split_field=categorical_fields[0] if categorical_fields else (numeric_fields[1] if len(numeric_fields)>1 else None)
+    decision_tree={"available":False,"reason":"At least one numeric target and a separate split field are required."}
+    if target_field and split_field:
+        groups={}
+        for row in rows:
+            value=_number(row.get(target_field))
+            if value is None: continue
+            label=str(row.get(split_field) or "(missing)")
+            groups.setdefault(label,[]).append(value)
+        decision_tree={"available":True,"target":target_field,"splitFeature":split_field,"method":"Descriptive group-mean split; not a trained predictive model.","root":{"rule":"Group by "+split_field,"children":[{"condition":label,"rows":len(values),"prediction":round(statistics.mean(values),3)} for label,values in sorted(groups.items(),key=lambda item:len(item[1]),reverse=True)[:10]]},"assumptions":["First numeric field is the descriptive target.","No train/test evaluation, causal inference or predictive validation is performed."]}
+    return {"ok":True,"engine":"InsightBoard Python SDK","dataset":{"name":dataset_name,"rowCount":len(rows),"totalRows":len(records),"columns":fields},"profile":{"fields":profile,"numericFields":numeric_fields,"categoricalFields":categorical_fields},"quality":{"score":score,"grade":"high" if score>=95 else "moderate" if score>=80 else "low","rowsScanned":len(rows),"columnsScanned":len(fields),"missingCells":missing,"duplicateRows":duplicates,"invalidNumericValues":invalid,"issues":[{"type":k,"count":v} for k,v in (("missing",missing),("duplicates",duplicates),("invalid_numeric",invalid)) if v]},"numericStats":metrics,"relationships":relationships,"anomalies":anomalies[:100],"visualizations":visuals,"decisionTree":decision_tree,"evidence":{"rowLimit":max_rows,"rowsAnalyzed":len(rows),"truncated":len(records)>max_rows,"method":"Deterministic Python standard-library statistics."}}
 
 def ask(records, question, dataset_name="Python dataset"):
     result=analyze(records,dataset_name); q=question.lower()
