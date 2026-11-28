@@ -140,5 +140,22 @@ export function createInsiMcpServer() {
     }
   );
 
+
+  server.registerTool(
+    'ask_dataset',
+    { title: 'Ask a dataset', description: 'Answer a natural-language question using deterministic dataset calculations. Returns calculation, source columns, assumptions and evidence. In-memory and read-only; maximum 10,000 rows.', inputSchema: { records: z.array(z.record(z.string(), z.unknown())).max(10000), question: z.string().trim().min(1).max(500), datasetName: z.string().trim().max(140).default('MCP dataset') }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+    async ({ records, question, datasetName }) => asToolResult(askDataset({ records, question, datasetName }))
+  );
+  server.registerTool(
+    'validate_dataset',
+    { title: 'Validate dataset quality', description: 'Detect missing cells, duplicate rows, invalid numeric values and IQR outlier candidates. Returns a heuristic quality score and evidence. In-memory and read-only; maximum 10,000 rows.', inputSchema: { records: z.array(z.record(z.string(), z.unknown())).max(10000), datasetName: z.string().trim().max(140).default('MCP dataset') }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+    async ({ records, datasetName }) => { const r = analyzeDataset({ records, datasetName }); return asToolResult({ dataset: r.dataset, quality: r.quality, anomalies: r.anomalies, profile: r.profile, evidence: r.evidence }); }
+  );
+  server.registerTool(
+    'get_visual_blueprint',
+    { title: 'Get visualization and relationship blueprint', description: 'Recommend chart specifications, numeric relationships and a descriptive decision split for supplied JSON records. In-memory and read-only; maximum 10,000 rows.', inputSchema: { records: z.array(z.record(z.string(), z.unknown())).max(10000), datasetName: z.string().trim().max(140).default('MCP dataset') }, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+    async ({ records, datasetName }) => { const r = analyzeDataset({ records, datasetName }); return asToolResult({ visualizations: r.visualizations, relationships: r.relationships, decisionTree: r.decisionTree, numericStats: r.numericStats }); }
+  );
+
   return server;
 }
