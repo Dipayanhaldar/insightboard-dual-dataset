@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import './IntelligenceWorkbench.css';
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://insightboard-v2-bsiu.onrender.com').replace(/\\/$/, '');
+const rawApiBase = import.meta.env.VITE_API_BASE_URL || 'https://insightboard-v2-bsiu.onrender.com';
+const API_BASE = rawApiBase.endsWith('/') ? rawApiBase.slice(0, -1) : rawApiBase;
 export default function IntelligenceWorkbench({rows=[],fields=[],datasetName='Active dataset'}){
  const [question,setQuestion]=useState('What is the average of the first numeric column?');
  const [result,setResult]=useState(null),[answer,setAnswer]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
