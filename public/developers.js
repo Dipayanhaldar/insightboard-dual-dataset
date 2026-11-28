@@ -1,5 +1,5 @@
 
-const $=id=>document.getElementById(id), API=location.origin, tokenKey='ib_developer_session';
+const $=id=>document.getElementById(id), API=window.INSIGHTBOARD_API_BASE||(location.hostname==='localhost'?location.origin:'https://insightboard-v2-bsiu.onrender.com'), tokenKey='ib_developer_session';
 const token=()=>sessionStorage.getItem(tokenKey)||'';
 const say=t=>$('status').textContent=t;
 async function request(path,options={}){const response=await fetch(API+path,{...options,headers:{'Content-Type':'application/json',...(options.headers||{}),...(token()?{Authorization:'Bearer '+token()}:{})}});const data=await response.json().catch(()=>({error:'Invalid server response'}));if(!response.ok)throw new Error(data.error||'Request failed ('+response.status+')');return data}
