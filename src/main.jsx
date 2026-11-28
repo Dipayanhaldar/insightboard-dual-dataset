@@ -907,12 +907,12 @@ function App(){
      </button>
      <button
       type="button"
-      className="obs-avatar"
+      className="obs-icon-pill-btn obs-account-quick-link"
       onClick={() => handleSwitchTab('studio')}
-      title="Account, AI Studio & Preferences"
-      aria-label="Open account and AI studio"
+      title="Open account, sign-in and AI Studio"
+      aria-label="Account and sign in"
      >
-      DH
+      <Settings size={14}/><span>Account</span>
      </button>
     </div>
    </div>
@@ -965,12 +965,12 @@ function App(){
       </button>
       <button
        type="button"
-       className="obs-avatar obs-desktop-avatar"
+       className="obs-icon-pill-btn obs-account-quick-link obs-desktop-avatar"
        onClick={() => handleSwitchTab('studio')}
-       title="Account & AI Studio"
-       aria-label="Account and AI Studio"
+       title="Open account, sign-in and AI Studio"
+       aria-label="Account and sign in"
       >
-       DH
+       <Settings size={14}/><span>Account / Sign in</span>
       </button>
      </div>
     </div>
