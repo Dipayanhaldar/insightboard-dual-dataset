@@ -13,7 +13,10 @@ import statistics
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-try:\n    from .insightboard import analyze as analyze_dataset, ask as ask_dataset\nexcept ImportError:\n    from insightboard import analyze as analyze_dataset, ask as ask_dataset
+try:
+    from .insightboard import analyze as analyze_dataset, ask as ask_dataset
+except ImportError:
+    from insightboard import analyze as analyze_dataset, ask as ask_dataset
 
 
 def to_float(val):
@@ -245,6 +248,19 @@ class PythonAnalyticsHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Python endpoint not found"})
 
     def do_POST(self):
+        if self.path.startswith("/intelligence/analyze") or self.path.startswith("/intelligence/ask"):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(min(length, 5 * 1024 * 1024)).decode("utf-8")
+                payload = json.loads(raw) if raw else {}
+                if self.path.startswith("/intelligence/ask"):
+                    result = ask_dataset(payload.get("records") or [], payload.get("question") or "", payload.get("datasetName") or "Python API dataset")
+                else:
+                    result = analyze_dataset(payload.get("records") or [], payload.get("datasetName") or "Python API dataset")
+                self._send_json(200, result)
+            except Exception as exc:
+                self._send_json(400, {"error": f"Python intelligence error: {exc}"})
+            return
         if self.path.startswith("/analyze"):
             try:
                 length = int(self.headers.get("Content-Length", "0"))
