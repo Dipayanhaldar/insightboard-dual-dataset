@@ -151,6 +151,38 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '10mb' }));
 
+// The static frontend is hosted on Vercel while the API may run on Render.
+// Allow only the configured app origin and this project's Vercel deployment hosts.
+const normalizeOrigin = value => {
+  try { return new URL(String(value || '').trim()).origin; } catch { return ''; }
+};
+const configuredPortalOrigins = (process.env.DEVELOPER_PORTAL_ORIGINS || process.env.APP_URL || '')
+  .split(',').map(normalizeOrigin).filter(Boolean);
+function isAllowedPortalOrigin(origin) {
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return false;
+  if (configuredPortalOrigins.includes(normalized)) return true;
+  try {
+    const host = new URL(normalized).hostname;
+    return host.endsWith('.vercel.app')
+      && host.startsWith('insightboard-dual-dataset-')
+      && host.endsWith('-dipayan-haldar.vercel.app');
+  } catch { return false; }
+}
+app.use('/api', (req, res, next) => {
+  const origin = req.get('origin') || '';
+  if (isAllowedPortalOrigin(origin)) {
+    res.set('Access-Control-Allow-Origin', normalizeOrigin(origin));
+    res.set('Vary', 'Origin');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-API-Key');
+    res.set('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
+
+
 function sanitizePayloadValue(val, depth = 0) {
   if (depth > 8 || val === null || val === undefined) return val;
   if (typeof val === 'string') {
@@ -242,6 +274,32 @@ const passwordResetTokenSchema = new mongoose.Schema({
   usedAt: { type: Date, default: null }
 }, { timestamps: true });
 const PasswordResetToken = mongoose.models.PasswordResetToken || mongoose.model('PasswordResetToken', passwordResetTokenSchema);
+
+// Store only hashes of developer credentials. Raw keys are shown once at creation.
+const developerApiKeySchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  name: { type: String, required: true, maxlength: 80 },
+  prefix: { type: String, required: true, maxlength: 24 },
+  keyHash: { type: String, required: true, unique: true, select: false },
+  lastFour: { type: String, required: true, maxlength: 4 },
+  lastUsedAt: { type: Date, default: null },
+  revokedAt: { type: Date, default: null },
+  requestCount: { type: Number, default: 0 },
+  errorCount: { type: Number, default: 0 }
+}, { timestamps: true });
+developerApiKeySchema.index({ userId: 1, createdAt: -1 });
+const DeveloperApiKey = mongoose.models.DeveloperApiKey || mongoose.model('DeveloperApiKey', developerApiKeySchema);
+const apiUsageEventSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  keyId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  endpoint: { type: String, required: true, maxlength: 120 },
+  statusCode: { type: Number, required: true },
+  durationMs: { type: Number, default: 0 },
+  createdAt: { type: Date, default: Date.now, expires: 2592000 }
+}, { versionKey: false });
+apiUsageEventSchema.index({ userId: 1, createdAt: -1 });
+const ApiUsageEvent = mongoose.models.ApiUsageEvent || mongoose.model('ApiUsageEvent', apiUsageEventSchema);
+
 
 const asyncRoute = handler => (req, res, next) =>
   Promise.resolve(handler(req, res, next)).catch(next);
@@ -371,6 +429,37 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Your session expired. Sign in again.' });
   }
 }
+
+const requireDeveloperApiKey = asyncRoute(async (req, res, next) => {
+  const supplied = String(req.get('x-api-key') || (req.get('authorization') || '').replace(/^Bearer\\s+/i, '')).trim();
+  if (!/^ib_live_[A-Za-z0-9_-]{32,}$/.test(supplied)) {
+    return res.status(401).json({ error: 'A valid InsightBoard API key is required.', code: 'API_KEY_REQUIRED' });
+  }
+  if (!databaseReady()) await ensureDatabaseConnection();
+  if (!databaseReady()) return res.status(503).json({ error: 'Developer API keys require the persistent database. Configure MongoDB and retry.', code: 'API_KEY_STORE_UNAVAILABLE' });
+  const keyHash = createHash('sha256').update(supplied).digest('hex');
+  const key = await DeveloperApiKey.findOne({ keyHash, revokedAt: null }).select('+keyHash');
+  if (!key) return res.status(401).json({ error: 'API key is invalid or revoked.', code: 'API_KEY_INVALID' });
+  const started = process.hrtime.bigint();
+  res.once('finish', () => {
+    const durationMs = Math.max(0, Number(process.hrtime.bigint() - started) / 1e6);
+    void Promise.all([
+      DeveloperApiKey.updateOne({ _id: key._id, revokedAt: null }, {
+        $inc: { requestCount: 1, ...(res.statusCode >= 400 ? { errorCount: 1 } : {}) },
+        $set: { lastUsedAt: new Date() }
+      }),
+      ApiUsageEvent.create({ userId: key.userId, keyId: key._id, endpoint: req.path, statusCode: res.statusCode, durationMs: Math.round(durationMs) })
+    ]).catch(error => console.warn('Developer usage telemetry write failed:', error.message));
+  });
+  req.developerKey = key;
+  next();
+});
+function publicDeveloperKey(key) {
+  return { id: key._id.toString(), name: key.name, prefix: key.prefix, lastFour: key.lastFour,
+    createdAt: key.createdAt, lastUsedAt: key.lastUsedAt, revokedAt: key.revokedAt,
+    requestCount: key.requestCount || 0, errorCount: key.errorCount || 0 };
+}
+
 function publicReport(report) {
   return {
     id: report._id.toString(),
@@ -1937,6 +2026,86 @@ app.delete('/api/reports', requireDatabase, requireAuth, asyncRoute(async (req, 
   return res.json({ deletedCount: result.deletedCount || 0 });
 }));
 
+
+
+
+// Developer portal: API credentials and usage are scoped to the authenticated account.
+app.get('/api/developer/keys', requireDatabase, requireAuth, asyncRoute(async (req, res) => {
+  if (req.useMemoryStore) return res.status(503).json({ error: 'Persistent database required to manage developer keys.' });
+  const keys = await DeveloperApiKey.find({ userId: req.auth.sub }).sort({ createdAt: -1 }).lean();
+  res.set('Cache-Control', 'no-store');
+  return res.json({ keys: keys.map(publicDeveloperKey), limit: 5 });
+}));
+app.post('/api/developer/keys', requireDatabase, requireAuth, asyncRoute(async (req, res) => {
+  if (req.useMemoryStore) return res.status(503).json({ error: 'Persistent database required to create developer keys.' });
+  const name = safeText(req.body?.name, 80);
+  if (!name) return res.status(400).json({ error: 'Give this API key a name.' });
+  const count = await DeveloperApiKey.countDocuments({ userId: req.auth.sub, revokedAt: null });
+  if (count >= 5) return res.status(409).json({ error: 'Maximum of 5 active API keys. Revoke one before creating another.' });
+  const rawKey = 'ib_live_' + randomBytes(32).toString('base64url');
+  const keyHash = createHash('sha256').update(rawKey).digest('hex');
+  const key = await DeveloperApiKey.create({ userId: req.auth.sub, name, prefix: rawKey.slice(0, 15), keyHash, lastFour: rawKey.slice(-4) });
+  res.set('Cache-Control', 'no-store');
+  return res.status(201).json({ key: rawKey, warning: 'Copy this key now. It will not be shown again.', metadata: publicDeveloperKey(key) });
+}));
+app.delete('/api/developer/keys/:id', requireDatabase, requireAuth, asyncRoute(async (req, res) => {
+  if (req.useMemoryStore) return res.status(503).json({ error: 'Persistent database required to revoke developer keys.' });
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid API key identifier.' });
+  const key = await DeveloperApiKey.findOneAndUpdate({ _id: req.params.id, userId: req.auth.sub, revokedAt: null }, { $set: { revokedAt: new Date() } }, { new: true });
+  if (!key) return res.status(404).json({ error: 'Active API key not found.' });
+  return res.json({ revoked: true, id: key._id.toString() });
+}));
+app.get('/api/developer/usage', requireDatabase, requireAuth, asyncRoute(async (req, res) => {
+  if (req.useMemoryStore) return res.status(503).json({ error: 'Persistent database required for usage monitoring.' });
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const [keys, totals, recent] = await Promise.all([
+    DeveloperApiKey.find({ userId: req.auth.sub }).sort({ createdAt: -1 }).lean(),
+    ApiUsageEvent.aggregate([{ $match: { userId: new mongoose.Types.ObjectId(req.auth.sub), createdAt: { $gte: since } } },
+      { $group: { _id: null, requests: { $sum: 1 }, errors: { $sum: { $cond: [{ $gte: ['$statusCode', 400] }, 1, 0] } }, averageDurationMs: { $avg: '$durationMs' } } }]),
+    ApiUsageEvent.find({ userId: req.auth.sub, createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(50).lean()
+  ]);
+  res.set('Cache-Control', 'no-store');
+  return res.json({ periodDays: 30, totals: { requests: totals[0]?.requests || 0, errors: totals[0]?.errors || 0, averageDurationMs: Math.round(totals[0]?.averageDurationMs || 0) },
+    keys: keys.map(publicDeveloperKey), recent: recent.map(event => ({ endpoint: event.endpoint, statusCode: event.statusCode, durationMs: event.durationMs, createdAt: event.createdAt })) });
+}));
+
+const developerApiLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 600, standardHeaders: 'draft-7', legacyHeaders: false });
+app.post('/api/v1/intelligence/analyze', developerApiLimiter, requireDeveloperApiKey, (req, res) => {
+  try { const result = analyzeDataset({ records: req.body?.records, datasetName: req.body?.datasetName }); res.set('Cache-Control', 'no-store'); return res.json(result); }
+  catch (error) { return res.status(400).json({ error: error.message || 'Dataset analysis failed.' }); }
+});
+app.post('/api/v1/intelligence/ask', developerApiLimiter, requireDeveloperApiKey, (req, res) => {
+  try { const result = askDataset({ records: req.body?.records, datasetName: req.body?.datasetName, question: req.body?.question }); res.set('Cache-Control', 'no-store'); return res.json(result); }
+  catch (error) { return res.status(400).json({ error: error.message || 'Dataset question failed.' }); }
+});
+function loadDeveloperSandboxRecords() {
+  try {
+    const payload = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/shopping_mall_sales.json'), 'utf8'));
+    const rows = Array.isArray(payload) ? payload : (payload.records || payload.data || payload.rows || []);
+    return rows.filter(row => row && typeof row === 'object' && !Array.isArray(row)).slice(0, 500);
+  } catch { return []; }
+}
+const sandboxLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+app.get('/api/v1/sandbox/sample', sandboxLimiter, (_req, res) => {
+  const records = loadDeveloperSandboxRecords();
+  if (!records.length) return res.status(503).json({ error: 'Sandbox sample dataset is unavailable.' });
+  return res.json({ datasetName: 'InsightBoard public retail sample', records, rows: records.length, sandbox: true, persistence: 'none' });
+});
+app.post('/api/v1/sandbox/analyze', sandboxLimiter, (req, res) => {
+  try {
+    const records = Array.isArray(req.body?.records) ? req.body.records : loadDeveloperSandboxRecords();
+    if (!records.length || records.length > 500) return res.status(400).json({ error: 'Sandbox accepts 1–500 sample records.' });
+    return res.json({ ...analyzeDataset({ records, datasetName: req.body?.datasetName || 'InsightBoard sandbox' }), sandbox: true, persistence: 'none' });
+  } catch (error) { return res.status(400).json({ error: error.message || 'Sandbox analysis failed.' }); }
+});
+app.post('/api/v1/sandbox/ask', sandboxLimiter, (req, res) => {
+  try {
+    const records = Array.isArray(req.body?.records) ? req.body.records : loadDeveloperSandboxRecords();
+    if (!records.length || records.length > 500) return res.status(400).json({ error: 'Sandbox accepts 1–500 sample records.' });
+    if (!safeText(req.body?.question, 500)) return res.status(400).json({ error: 'Provide a question.' });
+    return res.json({ ...askDataset({ records, datasetName: req.body?.datasetName || 'InsightBoard sandbox', question: req.body.question }), sandbox: true, persistence: 'none' });
+  } catch (error) { return res.status(400).json({ error: error.message || 'Sandbox question failed.' }); }
+});
 
 // Stateless deterministic intelligence API. Submitted rows are analyzed in memory only.
 const intelligenceLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false });

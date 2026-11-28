@@ -48,6 +48,9 @@
         outline: 3px solid #28754E;
         outline-offset: 3px;
       }
+      .developer-portal-link { position: fixed; left: 18px; bottom: 18px; z-index: 10000; display: inline-flex; align-items: center; padding: 9px 14px; border: 1px solid #A9C7D9; border-radius: 999px; background: #102D42; color: #EAF7FF; text-decoration: none; font: 600 12px/1.2 "IBM Plex Sans", system-ui, sans-serif; box-shadow: 0 6px 18px rgba(10,30,48,.2); }
+      .developer-portal-link:hover { background: #17415F; }
+      @media print { .developer-portal-link { display:none!important; } }
       @media print {
         .project-dossier-link { display: none !important; }
       }
@@ -55,6 +58,7 @@
   </head>
   <body>
     <div id="root"></div>
+    <a class="developer-portal-link" href="/developers.html" aria-label="Open InsightBoard Developer Portal">Developer Portal</a>
     <a
       class="project-dossier-link"
       href="https://app.notion.com/p/405a0f05cdd281a4a971fd32474e0fbd"
