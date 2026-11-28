@@ -72,7 +72,7 @@ InsightBoard is not a replacement for ChatGPT, Claude, Gemini or Grok. It provid
 </tr>
 </table>
 
-> **Product direction:** the repository includes a proposed Standard / Corporate mode separation to simplify navigation. The mode-switch redesign is documented in [Product Experience Modes Plan](docs/PRODUCT_EXPERIENCE_MODES_PLAN.md); it should not be mistaken for an already released UI feature.
+> **Product direction:** the repository includes a proposed Vibe / Locked In mode separation to simplify navigation. The mode-switch redesign is documented in [Product Experience Modes Plan](docs/PRODUCT_EXPERIENCE_MODES_PLAN.md); it should not be mistaken for an already released UI feature.
 
 ## AI assistant integration — use InsightBoard without opening its website
 
@@ -259,13 +259,13 @@ npm run check:pwa:build
 
 The next product-design focus is to make the experience simpler without removing capability:
 
-- **Standard mode:** dashboard, upload/paste JSON, student-friendly analysis, visualisations and exports.
-- **Corporate mode:** MCP/REST integrations, provider configuration, API keys, usage, quotas and governance.
+- **Vibe mode:** dashboard, upload/paste JSON, student-friendly analysis, visualisations and exports.
+- **Locked In mode:** MCP/REST integrations, provider configuration, API keys, usage, quotas and governance.
 - A visible mode switch should preserve the active dataset and be accessible on desktop and mobile.
 - AI-client-specific MCP setup instructions should be tested and maintained separately.
 - Student-focused MCP prompts and sample JSON should make the external-assistant workflow easy to understand.
 
-See the detailed [Standard / Corporate Experience Plan](docs/PRODUCT_EXPERIENCE_MODES_PLAN.md).
+See the detailed [Vibe / Locked In Experience Plan](docs/PRODUCT_EXPERIENCE_MODES_PLAN.md).
 
 ## Security and privacy
 
