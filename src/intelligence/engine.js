@@ -1,9 +1,306 @@
 const MAX_ROWS = 10000;
-const str = v => v == null ? "" : String(v).trim();
-const num = v => { if (v == null || v === "") return null; const n = typeof v === "number" ? v : Number(String(v).replace(/[,$₹%\s]/g, "")); return Number.isFinite(n) ? n : null; };
-const median = a => { const s=[...a].sort((x,y)=>x-y), m=Math.floor(s.length/2); return !s.length?0:s.length%2?s[m]:(s[m-1]+s[m])/2; };
-const quantile = (a,q) => { const s=[...a].sort((x,y)=>x-y); if(!s.length)return 0; const p=(s.length-1)*q,b=Math.floor(p),r=p-b; return s[b+1]===undefined?s[b]:s[b]+r*(s[b+1]-s[b]); };
-const corr = pairs => { if(pairs.length<3)return null; const x=pairs.map(p=>p[0]),y=pairs.map(p=>p[1]),mx=x.reduce((a,b)=>a+b,0)/x.length,my=y.reduce((a,b)=>a+b,0)/y.length; const dx=Math.sqrt(x.reduce((s,v)=>s+(v-mx)**2,0)),dy=Math.sqrt(y.reduce((s,v)=>s+(v-my)**2,0)); return dx&&dy?Number((pairs.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/(dx*dy)).toFixed(4)):null; };
-function stats(rows,field){const v=rows.map(r=>num(r[field])).filter(x=>x!==null);if(!v.length)return null;const q1=quantile(v,.25),q3=quantile(v,.75),iqr=q3-q1,mean=v.reduce((a,b)=>a+b,0)/v.length,outs=rows.map((r,i)=>({row:i+1,value:num(r[field])})).filter(x=>x.value!==null&&(x.value<q1-1.5*iqr||x.value>q3+1.5*iqr));return {field,count:v.length,missing:rows.length-v.length,sum:Number(v.reduce((a,b)=>a+b,0).toFixed(4)),mean:Number(mean.toFixed(4)),median:median(v),min:Math.min(...v),max:Math.max(...v),stdDev:Number(Math.sqrt(v.reduce((s,x)=>s+(x-mean)**2,0)/v.length).toFixed(4)),q1,q3,iqr,outlierCount:outs.length,outliers:outs.slice(0,30),explanation:{formula:"mean = sum(valid values) / count(valid values); IQR fences = Q1 - 1.5*IQR and Q3 + 1.5*IQR",sourceColumns:[field],assumptions:["Missing and non-numeric values are excluded.","Outliers use Tukey's 1.5×IQR rule."]}};}
-export function analyzeDataset(input={}){const all=Array.isArray(input.records)?input.records:[];if(!all.length)throw new Error("Provide a non-empty records array.");if(all.some(r=>!r||typeof r!=="object"||Array.isArray(r)))throw new Error("Every record must be an object.");const rows=all.slice(0,MAX_ROWS),fields=[...new Set(rows.flatMap(r=>Object.keys(r)))].filter(f=>!f.startsWith("_insightboard_")).slice(0,100);const profile=fields.map(field=>{const v=rows.map(r=>r[field]),present=v.filter(x=>x!=null&&str(x)!=="").length,n=v.map(num).filter(x=>x!==null).length;return {field,type:n>=Math.max(3,Math.ceil(present*.8))?"numeric":"categorical",present,missing:rows.length-present,missingPercent:Number(((rows.length-present)/rows.length*100).toFixed(2)),distinct:new Set(v.filter(x=>x!=null).map(str)).size,completenessPercent:Number((present/rows.length*100).toFixed(2))};});const numeric=profile.filter(x=>x.type==="numeric").map(x=>x.field),categorical=profile.filter(x=>x.type==="categorical").map(x=>x.field),numericStats=numeric.map(f=>stats(rows,f)).filter(Boolean);const seen=new Set();let duplicates=0;for(const r of rows){const k=JSON.stringify(fields.map(f=>r[f]??null));if(seen.has(k))duplicates++;else seen.add(k);}const missing=profile.reduce((s,x)=>s+x.missing,0),invalid=numeric.reduce((s,f)=>s+rows.filter(r=>r[f]!=null&&str(r[f])!==""&&num(r[f])===null).length,0),0),cells=Math.max(1,rows.length*fields.length),score=Math.max(0,Math.round(100*(1-missing/cells)*(1-duplicates/rows.length)*(1-Math.min(.5,invalid/Math.max(1,rows.length*numeric.length)))));const relationships=[];for(let i=0;i<numeric.length;i++)for(let j=i+1;j<numeric.length;j++){const a=numeric[i],b=numeric[j],pairs=rows.map(r=>[num(r[a]),num(r[b])]).filter(p=>p[0]!==null&&p[1]!==null),r=corr(pairs);if(r!==null)relationships.push({source:a,target:b,correlation:r,sampleSize:pairs.length,strength:Math.abs(r)>=.7?"strong":Math.abs(r)>=.4?"moderate":"weak"});}relationships.sort((a,b)=>Math.abs(b.correlation)-Math.abs(a.correlation));const anomalies=numericStats.flatMap(s=>s.outliers.map(o=>({field:s.field,...o}))).slice(0,100);const visuals=[];if(numeric.length)visuals.push({type:"histogram",x:numeric[0],title:"Numeric distribution"});if(categorical.length)visuals.push({type:"bar",x:categorical[0],title:"Category frequency"});if(numeric.length>1)visuals.push({type:"scatter",x:numeric[0],y:numeric[1],title:"Numeric relationship",note:"Correlation is not causation."});if(numeric.length&&categorical.length)visuals.push({type:"grouped_bar",x:categorical[0],y:numeric[0],title:"Metric by category"});const target=numeric[0],split=categorical[0]||numeric[1];let decisionTree={available:false,reason:"At least one numeric field and one split field are required."};if(target&&split){const groups=new Map();for(const r of rows){const k=str(r[split])||"(missing)",v=num(r[target]);if(v!==null){const a=groups.get(k)||[];a.push(v);groups.set(k,a);}}decisionTree={available:true,target,splitFeature:split,method:"Descriptive group-mean split; not a trained predictive model.",root:{rule:"Group by "+split,children:[...groups].map(([condition,a])=>({condition,rows:a.length,prediction:Number((a.reduce((x,y)=>x+y,0)/a.length).toFixed(3))})).sort((a,b)=>b.rows-a.rows).slice(0,10)},assumptions:["First numeric field is the descriptive target.","No training, test split, causal inference or predictive validation is performed."]};}return {ok:true,engine:"InsightBoard Intelligence Engine",version:"1.0.0",dataset:{name:String(input.datasetName||"Untitled dataset").slice(0,140),rowCount:rows.length,totalRows:all.length,columns:fields},profile:{fields:profile,numericFields:numeric,categoricalFields:categorical},quality:{score,grade:score>=95?"high":score>=80?"moderate":"low",rowsScanned:rows.length,columnsScanned:fields.length,missingCells:missing,duplicateRows:duplicates,invalidNumericValues:invalid,issues:[["missing",missing],["duplicates",duplicates],["invalid_numeric",invalid],["outliers",anomalies.length]].filter(x=>x[1]).map(x=>({type:x[0],count:x[1]}))},numericStats,relationships,anomalies,visualizations:visuals,decisionTree,evidence:{rowLimit:MAX_ROWS,rowsAnalyzed:rows.length,truncated:all.length>MAX_ROWS,method:"Deterministic statistics; no generated or imputed values."}};}
-export function askDataset(input={}){const r=analyzeDataset(input),q=String(input.question||"").trim(),l=q.toLowerCase();if(!q)throw new Error("question is required.");if(/how many|count|number of rows|record count/.test(l))return {question:q,answer:"The dataset contains "+r.dataset.rowCount+" rows and "+r.dataset.columns.length+" columns.",calculation:"Count of supplied records and distinct object keys.",sourceColumns:r.dataset.columns,assumptions:["Only supplied records were analyzed."],evidence:{rowCount:r.dataset.rowCount,columnCount:r.dataset.columns.length}};const f=r.profile.fields.find(x=>l.includes(x.field.toLowerCase()));if(f&&f.type==="numeric"){const s=r.numericStats.find(x=>x.field===f.field),metric=/sum|total/.test(l)?"sum":/median/.test(l)?"median":/maximum|highest|max/.test(l)?"max":/minimum|lowest|min/.test(l)?"min":"mean";return {question:q,answer:metric+" of "+f.field+" is "+s[metric]+" (n="+s.count+").",calculation:metric==="mean"?"sum(valid values) / count(valid values)":metric,sourceColumns:[f.field],assumptions:["Missing and non-numeric values are excluded."],evidence:s};}if(f&&f.type==="categorical"){const counts=new Map();for(const row of input.records||[]){const k=str(row[f.field])||"(missing)";counts.set(k,(counts.get(k)||0)+1);}const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,10);return {question:q,answer:"Most frequent values in "+f.field+": "+top.slice(0,3).map(x=>x[0]+" ("+x[1]+")").join(", "),calculation:"Count records per distinct category.",sourceColumns:[f.field],assumptions:["Blank values are grouped as (missing)."],evidence:top.map(x=>({category:x[0],count:x[1]}))};}return {question:q,answer:"Analyzed "+r.dataset.rowCount+" rows. Data quality score: "+r.quality.score+"/100. "+(r.relationships[0]?"Strongest measured relationship: "+r.relationships[0].source+" and "+r.relationships[0].target+" (r="+r.relationships[0].correlation+").":"No numeric relationship could be calculated."),calculation:"Dataset profile, data-quality checks and pairwise Pearson correlation.",sourceColumns:r.dataset.columns,assumptions:["Ask about a specific column for a direct calculation.","Correlation does not imply causation."],evidence:{quality:r.quality,relationships:r.relationships.slice(0,5)}};}
+
+const textValue = (value) => value == null ? "" : String(value).trim();
+const toNumber = (value) => {
+  if (value == null || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(String(value).replace(/[,$₹%\s]/g, ""));
+  return Number.isFinite(parsed) ? parsed : null;
+};
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+const quantile = (values, q) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (!sorted.length) return 0;
+  const position = (sorted.length - 1) * q;
+  const base = Math.floor(position);
+  const fraction = position - base;
+  return sorted[base + 1] === undefined
+    ? sorted[base]
+    : sorted[base] + fraction * (sorted[base + 1] - sorted[base]);
+};
+const pearson = (pairs) => {
+  if (pairs.length < 3) return null;
+  const xs = pairs.map((pair) => pair[0]);
+  const ys = pairs.map((pair) => pair[1]);
+  const meanX = xs.reduce((sum, value) => sum + value, 0) / xs.length;
+  const meanY = ys.reduce((sum, value) => sum + value, 0) / ys.length;
+  const deviationX = Math.sqrt(xs.reduce((sum, value) => sum + (value - meanX) ** 2, 0));
+  const deviationY = Math.sqrt(ys.reduce((sum, value) => sum + (value - meanY) ** 2, 0));
+  if (!deviationX || !deviationY) return null;
+  const covariance = pairs.reduce((sum, pair) => sum + (pair[0] - meanX) * (pair[1] - meanY), 0);
+  return Number((covariance / (deviationX * deviationY)).toFixed(4));
+};
+
+function summarizeNumericField(rows, field) {
+  const values = rows.map((row) => toNumber(row[field])).filter((value) => value !== null);
+  if (!values.length) return null;
+  const q1 = quantile(values, 0.25);
+  const q3 = quantile(values, 0.75);
+  const iqr = q3 - q1;
+  const sum = values.reduce((total, value) => total + value, 0);
+  const mean = sum / values.length;
+  const variance = values.reduce((total, value) => total + (value - mean) ** 2, 0) / values.length;
+  const outliers = rows.map((row, index) => ({ row: index + 1, value: toNumber(row[field]) }))
+    .filter((item) => item.value !== null && (item.value < q1 - 1.5 * iqr || item.value > q3 + 1.5 * iqr));
+  return {
+    field,
+    count: values.length,
+    missing: rows.length - values.length,
+    sum: Number(sum.toFixed(4)),
+    mean: Number(mean.toFixed(4)),
+    median: median(values),
+    min: Math.min(...values),
+    max: Math.max(...values),
+    stdDev: Number(Math.sqrt(variance).toFixed(4)),
+    q1,
+    q3,
+    iqr,
+    outlierCount: outliers.length,
+    outliers: outliers.slice(0, 30),
+    explanation: {
+      formula: "mean = sum(valid values) / count(valid values); IQR fences = Q1 - 1.5*IQR and Q3 + 1.5*IQR",
+      sourceColumns: [field],
+      assumptions: ["Missing and non-numeric values are excluded.", "Outliers use Tukey's 1.5×IQR rule."]
+    }
+  };
+}
+
+function buildDecisionTree(rows, numericFields, categoricalFields) {
+  const target = numericFields[0];
+  const splitField = categoricalFields[0] || numericFields[1];
+  if (!target || !splitField) {
+    return { available: false, reason: "At least one numeric field and one split field are required." };
+  }
+  const groups = new Map();
+  for (const row of rows) {
+    const category = textValue(row[splitField]) || "(missing)";
+    const value = toNumber(row[target]);
+    if (value === null) continue;
+    const values = groups.get(category) || [];
+    values.push(value);
+    groups.set(category, values);
+  }
+  return {
+    available: true,
+    target,
+    splitFeature: splitField,
+    method: "Descriptive group-mean split; not a trained predictive model.",
+    root: {
+      rule: "Group by " + splitField,
+      children: [...groups.entries()]
+        .map(([condition, values]) => ({
+          condition,
+          rows: values.length,
+          prediction: Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(3))
+        }))
+        .sort((a, b) => b.rows - a.rows)
+        .slice(0, 10)
+    },
+    assumptions: [
+      "The first numeric field is used as the descriptive target.",
+      "No train/test evaluation, causal inference or predictive validation is performed."
+    ]
+  };
+}
+
+export function analyzeDataset(input = {}) {
+  const allRows = Array.isArray(input.records) ? input.records : [];
+  if (!allRows.length) throw new Error("Provide a non-empty records array.");
+  if (allRows.some((row) => !row || typeof row !== "object" || Array.isArray(row))) {
+    throw new Error("Every record must be an object.");
+  }
+
+  const rows = allRows.slice(0, MAX_ROWS);
+  const fields = [...new Set(rows.flatMap((row) => Object.keys(row)))]
+    .filter((field) => !field.startsWith("_insightboard_"))
+    .slice(0, 100);
+
+  const fieldProfile = fields.map((field) => {
+    const values = rows.map((row) => row[field]);
+    const present = values.filter((value) => value != null && textValue(value) !== "").length;
+    const validNumbers = values.map(toNumber).filter((value) => value !== null).length;
+    const type = validNumbers >= Math.max(3, Math.ceil(present * 0.8)) ? "numeric" : "categorical";
+    return {
+      field,
+      type,
+      present,
+      missing: rows.length - present,
+      missingPercent: Number(((rows.length - present) / rows.length * 100).toFixed(2)),
+      distinct: new Set(values.filter((value) => value != null).map(textValue)).size,
+      completenessPercent: Number((present / rows.length * 100).toFixed(2))
+    };
+  });
+
+  const numericFields = fieldProfile.filter((item) => item.type === "numeric").map((item) => item.field);
+  const categoricalFields = fieldProfile.filter((item) => item.type === "categorical").map((item) => item.field);
+  const numericStats = numericFields.map((field) => summarizeNumericField(rows, field)).filter(Boolean);
+
+  const seen = new Set();
+  let duplicateRows = 0;
+  for (const row of rows) {
+    const fingerprint = JSON.stringify(fields.map((field) => row[field] ?? null));
+    if (seen.has(fingerprint)) duplicateRows += 1;
+    else seen.add(fingerprint);
+  }
+
+  const missingCells = fieldProfile.reduce((sum, item) => sum + item.missing, 0);
+  const invalidNumericValues = numericFields.reduce((sum, field) => {
+    return sum + rows.filter((row) =>
+      row[field] != null && textValue(row[field]) !== "" && toNumber(row[field]) === null
+    ).length;
+  }, 0);
+  const totalCells = Math.max(1, rows.length * fields.length);
+  const qualityScore = Math.max(0, Math.round(
+    100 *
+    (1 - missingCells / totalCells) *
+    (1 - duplicateRows / rows.length) *
+    (1 - Math.min(0.5, invalidNumericValues / Math.max(1, rows.length * numericFields.length)))
+  ));
+
+  const relationships = [];
+  for (let i = 0; i < numericFields.length; i += 1) {
+    for (let j = i + 1; j < numericFields.length; j += 1) {
+      const source = numericFields[i];
+      const target = numericFields[j];
+      const pairs = rows.map((row) => [toNumber(row[source]), toNumber(row[target])])
+        .filter((pair) => pair[0] !== null && pair[1] !== null);
+      const correlation = pearson(pairs);
+      if (correlation === null) continue;
+      relationships.push({
+        source,
+        target,
+        correlation,
+        sampleSize: pairs.length,
+        strength: Math.abs(correlation) >= 0.7 ? "strong" : Math.abs(correlation) >= 0.4 ? "moderate" : "weak"
+      });
+    }
+  }
+  relationships.sort((a, b) => Math.abs(b.correlation) - Math.abs(a.correlation));
+
+  const anomalies = numericStats.flatMap((stat) =>
+    stat.outliers.map((outlier) => ({ field: stat.field, ...outlier }))
+  ).slice(0, 100);
+
+  const visualizations = [];
+  if (numericFields.length) visualizations.push({ type: "histogram", x: numericFields[0], title: "Numeric distribution" });
+  if (categoricalFields.length) visualizations.push({ type: "bar", x: categoricalFields[0], title: "Category frequency" });
+  if (numericFields.length > 1) visualizations.push({
+    type: "scatter", x: numericFields[0], y: numericFields[1],
+    title: "Numeric relationship", note: "Correlation is not causation."
+  });
+  if (numericFields.length && categoricalFields.length) visualizations.push({
+    type: "grouped_bar", x: categoricalFields[0], y: numericFields[0], title: "Metric by category"
+  });
+
+  const decisionTree = buildDecisionTree(rows, numericFields, categoricalFields);
+  const issues = [
+    ["missing", missingCells],
+    ["duplicates", duplicateRows],
+    ["invalid_numeric", invalidNumericValues],
+    ["outliers", anomalies.length]
+  ].filter((item) => item[1] > 0).map((item) => ({ type: item[0], count: item[1] }));
+
+  return {
+    ok: true,
+    engine: "InsightBoard Intelligence Engine",
+    version: "1.0.0",
+    dataset: {
+      name: String(input.datasetName || "Untitled dataset").slice(0, 140),
+      rowCount: rows.length,
+      totalRows: allRows.length,
+      columns: fields
+    },
+    profile: { fields: fieldProfile, numericFields, categoricalFields },
+    quality: {
+      score: qualityScore,
+      grade: qualityScore >= 95 ? "high" : qualityScore >= 80 ? "moderate" : "low",
+      rowsScanned: rows.length,
+      columnsScanned: fields.length,
+      missingCells,
+      duplicateRows,
+      invalidNumericValues,
+      issues
+    },
+    numericStats,
+    relationships,
+    anomalies,
+    visualizations,
+    decisionTree,
+    evidence: {
+      rowLimit: MAX_ROWS,
+      rowsAnalyzed: rows.length,
+      truncated: allRows.length > MAX_ROWS,
+      method: "Deterministic statistics; no generated or imputed values."
+    }
+  };
+}
+
+export function askDataset(input = {}) {
+  const result = analyzeDataset(input);
+  const question = String(input.question || "").trim();
+  const normalized = question.toLowerCase();
+  if (!question) throw new Error("question is required.");
+
+  if (/how many|count|number of rows|record count/.test(normalized)) {
+    return {
+      question,
+      answer: "The dataset contains " + result.dataset.rowCount + " rows and " + result.dataset.columns.length + " columns.",
+      calculation: "Count of supplied records and distinct object keys.",
+      sourceColumns: result.dataset.columns,
+      assumptions: ["Only supplied records were analyzed."],
+      evidence: { rowCount: result.dataset.rowCount, columnCount: result.dataset.columns.length }
+    };
+  }
+
+  const field = result.profile.fields.find((item) => normalized.includes(item.field.toLowerCase()));
+  if (field && field.type === "numeric") {
+    const metric = result.numericStats.find((item) => item.field === field.field);
+    const key = /sum|total/.test(normalized) ? "sum"
+      : /median/.test(normalized) ? "median"
+      : /maximum|highest|max/.test(normalized) ? "max"
+      : /minimum|lowest|min/.test(normalized) ? "min" : "mean";
+    return {
+      question,
+      answer: key + " of " + field.field + " is " + metric[key] + " (n=" + metric.count + ").",
+      calculation: key === "mean" ? "sum(valid values) / count(valid values)" : key,
+      sourceColumns: [field.field],
+      assumptions: ["Missing and non-numeric values are excluded."],
+      evidence: metric
+    };
+  }
+
+  if (field && field.type === "categorical") {
+    const counts = new Map();
+    for (const row of input.records || []) {
+      const category = textValue(row[field.field]) || "(missing)";
+      counts.set(category, (counts.get(category) || 0) + 1);
+    }
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    return {
+      question,
+      answer: "Most frequent values in " + field.field + ": " +
+        top.slice(0, 3).map((item) => item[0] + " (" + item[1] + ")").join(", "),
+      calculation: "Count records per distinct category.",
+      sourceColumns: [field.field],
+      assumptions: ["Blank values are grouped as (missing)."],
+      evidence: top.map((item) => ({ category: item[0], count: item[1] }))
+    };
+  }
+
+  return {
+    question,
+    answer: "Analyzed " + result.dataset.rowCount + " rows. Data quality score: " + result.quality.score +
+      "/100. " + (result.relationships[0]
+        ? "Strongest measured relationship: " + result.relationships[0].source + " and " +
+          result.relationships[0].target + " (r=" + result.relationships[0].correlation + ")."
+        : "No numeric relationship could be calculated."),
+    calculation: "Dataset profile, data-quality checks and pairwise Pearson correlation.",
+    sourceColumns: result.dataset.columns,
+    assumptions: ["Ask about a specific column for a direct calculation.", "Correlation does not imply causation."],
+    evidence: { quality: result.quality, relationships: result.relationships.slice(0, 5) }
+  };
+}
