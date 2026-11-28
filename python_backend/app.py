@@ -13,6 +13,8 @@ import statistics
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+try:\n    from .insightboard import analyze as analyze_dataset, ask as ask_dataset\nexcept ImportError:\n    from insightboard import analyze as analyze_dataset, ask as ask_dataset
+
 
 def to_float(val):
     if val is None or val == "":
