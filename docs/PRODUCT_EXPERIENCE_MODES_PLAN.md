@@ -47,12 +47,12 @@ The website is a product surface and account-management console—not a mandator
 
 Add a clearly visible, animated mode switch in the application header, mirrored in the mobile menu:
 
-- **Standard** — the default experience for students, individuals and everyday analysts.
-- **Corporate** — advanced integration and operations workspace for developers, data teams and organisations.
+- **Vibe** — the default experience for students, individuals and everyday analysts.
+- **Locked In** — advanced integration and operations workspace for developers, data teams and organisations.
 
 The switch changes navigation and presentation only. It must not silently change user permissions, grant enterprise entitlements, or weaken API authentication.
 
-### Standard mode
+### Vibe mode
 
 Keep the everyday workflow short and obvious:
 
@@ -66,9 +66,9 @@ Keep the everyday workflow short and obvious:
 8. Optional AI summaries and voice tools, with clear indication of whether a keyless, local or user-supplied provider is being used
 9. Help, privacy and account access
 
-Hide advanced provider configuration, API-key administration, technical telemetry and enterprise integration controls from the primary Standard navigation. Do not delete these features; move them into Corporate mode.
+Hide advanced provider configuration, API-key administration, technical telemetry and enterprise integration controls from the primary Vibe navigation. Do not delete these features; move them into Locked In mode.
 
-### Corporate mode
+### Locked In mode
 
 Group advanced functions into a small number of clear sections:
 
@@ -82,12 +82,12 @@ Team management, SSO, organisation-level roles, shared workspaces and contractua
 
 ### Mode-switch behaviour
 
-- Default to Standard for new or signed-out visitors.
+- Default to Vibe for new or signed-out visitors.
 - Remember the selected visual mode locally, with an explicit switch available at all times.
 - Use a short cross-fade/slide transition and respect `prefers-reduced-motion`.
 - Keep the switch keyboard accessible and expose `aria-pressed` or equivalent selected-state semantics.
 - Preserve the current dataset, filters, and active analysis when changing modes.
-- If a user opens a Corporate-only route while in Standard mode, switch modes and explain why; do not silently discard state.
+- If a user opens a Locked In-only route while in Vibe mode, switch modes and explain why; do not silently discard state.
 - Put Sign in / Account in the top-right application header and mobile header, not only at the bottom of a long sidebar.
 - Keep a persistent “Connect an AI assistant” entry visible in both modes; it opens a concise MCP setup page, not a forced account-registration flow.
 
@@ -137,11 +137,11 @@ The assistant should be able to ask InsightBoard to calculate averages, identify
 
 ## 5. Website information architecture
 
-**Header:** brand | Standard / Corporate switch | current dataset status | theme | Account / Sign in
+**Header:** brand | Vibe / Locked In switch | current dataset status | theme | Account / Sign in
 
-**Standard navigation:** Overview · Import Data · JSON Visualizer · Ask & Analyse · Compare · Exports · Help
+**Vibe navigation:** Overview · Import Data · JSON Visualizer · Ask & Analyse · Compare · Exports · Help
 
-**Corporate navigation:** Integrations · AI Providers · Developer API · Usage & Governance · Advanced Reports · System Status
+**Locked In navigation:** Integrations · AI Providers · Developer API · Usage & Governance · Advanced Reports · System Status
 
 The same underlying components should be reused where practical. Do not create duplicate dashboards or separate copies of the analytics engine.
 
@@ -154,7 +154,7 @@ The same underlying components should be reused where practical. Do not create d
 - [ ] Verify no credentials, tokens or private student data are committed.
 
 ### Phase 1 — Information architecture and mode shell
-- [ ] Add Standard / Corporate switch to desktop and mobile headers.
+- [ ] Add Vibe / Locked In switch to desktop and mobile headers.
 - [ ] Define explicit navigation maps for each mode.
 - [ ] Move account access to the visible header.
 - [ ] Preserve current dashboard state during transitions.
@@ -170,16 +170,16 @@ The same underlying components should be reused where practical. Do not create d
 - [ ] Test from a real supported AI client with user-supplied JSON.
 
 ### Phase 3 — Developer and corporate workspace
-- [ ] Group provider BYOK, API keys, OpenAPI, SDK/CLI and usage in Corporate mode.
+- [ ] Group provider BYOK, API keys, OpenAPI, SDK/CLI and usage in Locked In mode.
 - [ ] Clearly distinguish user-owned provider keys from InsightBoard API keys.
 - [ ] Add scopes and quotas only with backend enforcement and tests.
 - [ ] Add organisation/team features only when identity, tenancy and audit requirements are implemented.
 
-### Phase 4 — Standard-mode simplification
+### Phase 4 — Vibe-mode simplification
 - [ ] Remove duplicated entry points and legacy clutter from the primary navigation.
 - [ ] Make upload/paste JSON the first-run action.
 - [ ] Add sample student datasets and beginner-friendly explanations.
-- [ ] Keep advanced tools discoverable through Corporate mode without overwhelming Standard users.
+- [ ] Keep advanced tools discoverable through Locked In mode without overwhelming Vibe users.
 
 ### Phase 5 — Documentation and release
 - [ ] Replace the README with a user-first product overview, architecture diagram, feature matrix, screenshots, install instructions and verified integration steps.
@@ -191,8 +191,8 @@ The same underlying components should be reused where practical. Do not create d
 
 Do not call the work complete until all of these are true:
 
-- [ ] Standard mode contains only the everyday workflows and all of them still work.
-- [ ] Corporate mode exposes the advanced tools without breaking their current behaviour.
+- [ ] Vibe mode contains only the everyday workflows and all of them still work.
+- [ ] Locked In mode exposes the advanced tools without breaking their current behaviour.
 - [ ] Mode switching preserves dataset state and works on desktop/mobile.
 - [ ] Sign-in is discoverable from the header.
 - [ ] A supported external MCP client can discover tools and analyse caller-supplied JSON without visiting the website for each analysis.
@@ -205,4 +205,4 @@ Do not call the work complete until all of these are true:
 - Requiring students to create an InsightBoard account just to invoke the public read-only MCP tools.
 - Claiming universal MCP compatibility across every AI client.
 - Providing access to private databases, student records, or saved reports through the public MCP endpoint.
-- Treating the visual Corporate mode switch as an enterprise subscription or security boundary.
+- Treating the visual Locked In mode switch as an enterprise subscription or security boundary.
