@@ -121,3 +121,16 @@ The workflow `.github/workflows/release-windows-store-and-apk.yml` runs automati
 ## Future Monetization Readiness
 
 InsightBoard VDB `v2.1.0` is structured so future commercial tiers (such as multi-mall portfolio benchmarking, automated tenant billing exports, scheduled WhatsApp/Email executive digests, or enterprise SSO) can be toggled cleanly via user account roles in `/api/auth/*` without breaking the lifetime-free core analytics workflow.
+
+## InsightBoard Intelligence Engine (multi-channel)
+
+InsightBoard now includes a deterministic intelligence core for natural-language dataset questions, explainable calculations, data-quality validation, relationship analysis, chart recommendations and descriptive decision splits.
+
+- **Website:** V2 Studio → Intelligence Engine.
+- **REST:** `POST /api/intelligence/analyze` and `POST /api/intelligence/ask`.
+- **MCP:** Streamable HTTP at `/api/mcp`; tools include `ask_dataset`, `validate_dataset` and `get_visual_blueprint` alongside existing tools.
+- **Python SDK:** `from python_backend.insightboard import analyze, ask`.
+- **CLI:** `python -m python_backend.cli ./dataset.csv` (also JSON, TSV and XLSX; install `openpyxl` for XLSX).
+- **Architecture and limits:** see [docs/INTELLIGENCE_ENGINE.md](docs/INTELLIGENCE_ENGINE.md).
+
+The analysis API processes caller-supplied records in memory and does not persist them. MongoDB currently backs application accounts/reports; arbitrary SQL and third-party database browsing are not enabled in this release. Correlation is not causation, the quality score is heuristic, and the decision split is descriptive rather than a validated predictive model.
