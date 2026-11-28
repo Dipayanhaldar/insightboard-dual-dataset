@@ -5,6 +5,7 @@ import {
   executeInsiCommand,
   extractConnectorRecords
 } from '../src/v2/insiOperatorEngine.js';
+import { analyzeDataset, askDataset } from '../src/intelligence/engine.js';
 
 const MAX_RECORDS = 2500;
 const MAX_RESULT_ROWS = 100;
@@ -73,12 +74,14 @@ export function createInsiMcpServer() {
       version: '3.0.0',
       transport: 'MCP Streamable HTTP',
       permissions: 'read-only',
-      tools: ['get_connector_capabilities', 'analyze_dataset', 'analyze_sample_mall_dataset'],
+      tools: ['get_connector_capabilities', 'analyze_dataset', 'analyze_sample_mall_dataset', 'ask_dataset', 'validate_dataset', 'get_visual_blueprint'],
       maxRecordsPerAnalysis: MAX_RECORDS,
       maxReturnedDetailRows: MAX_RESULT_ROWS,
       persistence: 'No submitted dataset or analysis result is stored by the MCP tools.',
       aiProviderCalls: 0,
-      supportedInputs: ['JSON records', 'built-in public mall sample dataset']
+      supportedInputs: ['JSON records', 'built-in public mall sample dataset'],
+      explainability: ['calculation', 'source columns', 'assumptions', 'evidence'],
+      capabilities: ['natural-language questions', 'data-quality validation', 'visualization specifications', 'relationship analysis', 'descriptive decision splits']
     })
   );
 
