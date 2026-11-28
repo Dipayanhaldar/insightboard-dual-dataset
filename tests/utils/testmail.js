@@ -12,10 +12,17 @@ function assertServerRuntime() {
   }
 }
 
+export function normalizeNamespace(rawNamespace) {
+  const cleaned = String(rawNamespace || '').trim().toLowerCase();
+  if (!cleaned) return '';
+  const withoutDomain = cleaned.replace(/@inbox\.testmail\.app$/i, '').split('@')[0];
+  return withoutDomain.split('.')[0].replace(/[^a-z0-9_-]/g, '');
+}
+
 export function getTestmailConfig() {
   assertServerRuntime();
   const apiKey = (process.env.TESTMAIL_API_KEY || '').trim();
-  const namespace = (process.env.TESTMAIL_NAMESPACE || '').trim();
+  const namespace = normalizeNamespace(process.env.TESTMAIL_NAMESPACE);
   return { apiKey, namespace };
 }
 
@@ -34,7 +41,7 @@ export function generateDynamicTestEmail({
   timestamp = Date.now()
 } = {}) {
   assertServerRuntime();
-  const cleanNamespace = String(namespace || '').trim().toLowerCase();
+  const cleanNamespace = normalizeNamespace(namespace);
   if (!cleanNamespace) {
     throw new Error('TESTMAIL_NAMESPACE is required to generate a testmail.app address.');
   }
@@ -146,7 +153,7 @@ export async function waitForPasswordResetEmail({
 } = {}) {
   assertServerRuntime();
   const cleanApiKey = String(apiKey || '').trim();
-  const cleanNamespace = String(namespace || '').trim();
+  const cleanNamespace = normalizeNamespace(namespace);
 
   if (!cleanApiKey || !cleanNamespace) {
     throw new Error('Missing TESTMAIL_API_KEY or TESTMAIL_NAMESPACE environment variables.');
@@ -222,7 +229,7 @@ export async function verifyTestmailInboxAccess({
 } = {}) {
   assertServerRuntime();
   const cleanApiKey = String(apiKey || '').trim();
-  const cleanNamespace = String(namespace || '').trim();
+  const cleanNamespace = normalizeNamespace(namespace);
   if (!cleanApiKey || !cleanNamespace) {
     throw new Error('Missing TESTMAIL_API_KEY or TESTMAIL_NAMESPACE environment variables.');
   }
