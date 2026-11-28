@@ -178,7 +178,7 @@ function JsonVisualizerCanvas() {
 
   return (
     <section className="json-visualizer" aria-label="JSON visualizer">
-      <style>{\`
+      <style>{`
         .json-visualizer{--jv-bg:#080f1d;--jv-panel:#101b2d;--jv-border:#26364e;--jv-text:#e5edf8;--jv-muted:#8fa2bc;color:var(--jv-text);background:var(--jv-bg);border:1px solid var(--jv-border);border-radius:18px;overflow:hidden;font-family:Inter,ui-sans-serif,system-ui,sans-serif;min-width:0}
         .jv-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid var(--jv-border);background:linear-gradient(120deg,#14243a,#0d1728)}
         .jv-heading{display:flex;align-items:center;gap:12px}.jv-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#1e3a5f;color:#93c5fd;font-size:18px;font-weight:800}.jv-heading h2{margin:0;font-size:17px}.jv-heading p{margin:3px 0 0;color:var(--jv-muted);font-size:12px}
@@ -191,7 +191,7 @@ function JsonVisualizerCanvas() {
         .json-visualizer .react-flow__controls{box-shadow:0 4px 18px #02081780;border:1px solid #30445e;overflow:hidden;border-radius:9px}.json-visualizer .react-flow__controls-button{background:#14243a;border-bottom:1px solid #30445e;fill:#dbeafe}.json-visualizer .react-flow__controls-button:hover{background:#203854}.json-visualizer .react-flow__minimap{background:#101b2d;border:1px solid #30445e;border-radius:10px;overflow:hidden}.json-visualizer .react-flow__attribution{display:none}
         @media(max-width:900px){.jv-workspace{grid-template-columns:1fr}.jv-editor{border-right:0;border-bottom:1px solid var(--jv-border)}.jv-textarea{min-height:210px;max-height:300px}.jv-canvas-wrap{min-height:540px}.jv-header{align-items:flex-start;flex-direction:column}}
         @media(max-width:520px){.json-visualizer{border-radius:12px}.jv-header{padding:14px}.jv-editor{padding:12px}.jv-heading h2{font-size:15px}.jv-stat{min-width:72px;padding:6px 8px}.jv-stat strong{font-size:15px}.jv-canvas-wrap{min-height:470px}}
-      \`}</style>
+      `}</style>
 
       <header className="jv-header">
         <div className="jv-heading">
