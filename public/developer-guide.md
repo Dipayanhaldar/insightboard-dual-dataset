@@ -107,7 +107,7 @@ The Python SDK is a local, standard-library analysis implementation. It does not
 
 ## Usage and limits
 
-- Authenticated developer API: 600 requests/hour through the current server-side rate limiter; actual limits can vary by deployment configuration.
+- Authenticated developer API: a route-level limit of 600 requests/hour, plus the general API perimeter limit of 180 requests per 15 minutes. Limits are currently process-local and may vary by deployment configuration.
 - Sandbox: 20 requests/hour through its public limiter; maximum 500 records per request.
 - API usage dashboard shows 30-day totals, average duration and the latest 50 request events.
 - Usage events are retained for 30 days.
