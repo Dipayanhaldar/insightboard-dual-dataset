@@ -131,6 +131,8 @@ export function analyzeDataset(input = {}) {
       missing: rows.length - present,
       missingPercent: Number(((rows.length - present) / rows.length * 100).toFixed(2)),
       distinct: new Set(values.filter((value) => value != null).map(textValue)).size,
+      uniqueNonEmpty: new Set(values.filter((value) => value != null && textValue(value) !== "").map(textValue)).size,
+      uniquenessPercent: Number((present ? new Set(values.filter((value) => value != null && textValue(value) !== "").map(textValue)).size / present * 100 : 0).toFixed(2)),
       completenessPercent: Number((present / rows.length * 100).toFixed(2))
     };
   });
@@ -154,12 +156,11 @@ export function analyzeDataset(input = {}) {
     ).length;
   }, 0);
   const totalCells = Math.max(1, rows.length * fields.length);
-  const qualityScore = Math.max(0, Math.round(
-    100 *
-    (1 - missingCells / totalCells) *
-    (1 - duplicateRows / rows.length) *
-    (1 - Math.min(0.5, invalidNumericValues / Math.max(1, rows.length * numericFields.length)))
-  ));
+  const completenessScore = 100 * (1 - missingCells / totalCells);
+  const rowUniquenessScore = 100 * (1 - duplicateRows / rows.length);
+  const numericValidityDenominator = Math.max(1, rows.length * numericFields.length);
+  const numericValidityScore = 100 * (1 - Math.min(0.5, invalidNumericValues / numericValidityDenominator));
+  const qualityScore = Math.max(0, Math.round(100 * (completenessScore / 100) * (rowUniquenessScore / 100) * (numericValidityScore / 100)));
 
   const relationships = [];
   for (let i = 0; i < numericFields.length; i += 1) {
@@ -223,6 +224,13 @@ export function analyzeDataset(input = {}) {
       missingCells,
       duplicateRows,
       invalidNumericValues,
+      dimensions: {
+        completeness: { score: Number(completenessScore.toFixed(2)), affected: missingCells, denominator: rows.length * fields.length },
+        rowUniqueness: { score: Number(rowUniquenessScore.toFixed(2)), affected: duplicateRows, denominator: rows.length },
+        numericValidity: { score: Number(numericValidityScore.toFixed(2)), affected: invalidNumericValues, denominator: rows.length * numericFields.length },
+        outlierReview: { candidateCount: anomalies.length, includedInCompositeScore: false }
+      },
+      scoreMethod: "Multiplicative heuristic: completeness × row uniqueness × numeric validity. Outlier candidates are reported separately and do not reduce the score.",
       issues
     },
     numericStats,
