@@ -13,6 +13,10 @@ class IntelligenceEngineTests(unittest.TestCase):
     def test_quality_and_numeric_explainability(self):
         result = analyze(self.rows)
         self.assertEqual(result["quality"]["duplicateRows"], 1)
+        self.assertEqual(result["quality"]["dimensions"]["rowUniqueness"]["score"], 75.0)
+        self.assertEqual(result["quality"]["dimensions"]["completeness"]["score"], 100.0)
+        self.assertEqual(result["quality"]["dimensions"]["numericValidity"]["score"], 100.0)
+        self.assertEqual(result["profile"]["fields"][0]["uniquenessPercent"], 75.0)
         self.assertEqual(result["numericStats"][0]["mean"], 22.5)
         self.assertEqual(result["numericStats"][0]["explanation"]["sourceColumns"], ["revenue"])
 
