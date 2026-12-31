@@ -227,7 +227,7 @@ export function analyzeDataset(input = {}) {
       dimensions: {
         completeness: { score: Number(completenessScore.toFixed(2)), affected: missingCells, denominator: rows.length * fields.length },
         rowUniqueness: { score: Number(rowUniquenessScore.toFixed(2)), affected: duplicateRows, denominator: rows.length },
-        numericValidity: { score: Number(numericValidityScore.toFixed(2)), affected: invalidNumericValues, denominator: rows.length * numericFields.length },
+        numericValidity: { score: Number(numericValidityScore.toFixed(2)), affected: invalidNumericValues, denominator: numericValidityDenominator },
         outlierReview: { candidateCount: anomalies.length, includedInCompositeScore: false }
       },
       scoreMethod: "Multiplicative heuristic: completeness × row uniqueness × numeric validity. Outlier candidates are reported separately and do not reduce the score.",
