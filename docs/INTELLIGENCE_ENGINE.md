@@ -30,3 +30,8 @@ Open the V2 Studio and select Intelligence Engine. It uses the active dataset to
 
 ## Security and data handling
 The new API and MCP analysis operations do not store submitted dataset rows. Do not place provider keys, database URIs or JWT secrets in browser code or source control. The MCP tools are read-only.
+
+
+## Data quality breakdown
+
+The composite quality score remains backward-compatible and now exposes its three inputs separately: completeness, row uniqueness, and numeric validity. Outlier candidates are reported separately and are not included in the composite score. Each field profile also exposes `uniqueNonEmpty` and `uniquenessPercent`; these describe distinct non-empty values relative to populated values and do not establish business-key uniqueness. The JavaScript engine and Python SDK expose the same breakdown structure. Treat it as a diagnostic heuristic, not a certification of data correctness.
